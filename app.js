@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-3'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-4'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-3</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-4</p>`);
 }
 
 /* =========================================================
@@ -1398,11 +1398,8 @@ async function checkUpdate() {
     if (version && version !== APP_VERSION) { checkUpdate.latest = version; $('#updateBar').hidden = false; }
   } catch (e) { /* offline — try again later */ }
 }
-setInterval(() => {
-  if (document.visibilityState !== 'visible') return;
-  checkUpdate();
-  if (gToken && gcalReady()) sync(false);
-}, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible' && gToken && gcalReady()) sync(false); }, 5 * 60 * 1000);
 setTimeout(checkUpdate, 3000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
