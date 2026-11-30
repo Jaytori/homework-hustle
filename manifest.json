@@ -1,0 +1,9 @@
+{
+  "name": "Jungle Quest",
+  "short_name": "Jungle Quest",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff8ea",
+  "theme_color": "#2e9e4f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

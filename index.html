@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jungle Quest</title>
+  <meta name="theme-color" content="#2e9e4f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jungle Quest">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="top"></header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <button class="fab" data-act="add" aria-label="Add a task">＋</button>
+
+  <nav class="tabs" id="tabs">
+    <button data-act="nav" data-v="home"><span>🏠</span>Home</button>
+    <button data-act="nav" data-v="tasks"><span>✅</span>Tasks</button>
+    <button data-act="nav" data-v="calendar"><span>📅</span>Calendar</button>
+    <button data-act="nav" data-v="levelup"><span>🚀</span>Level Up</button>
+    <button data-act="nav" data-v="badges"><span>🏆</span>Badges</button>
+  </nav>
+
+  <div class="sheet-wrap" id="sheetWrap" aria-hidden="true">
+    <div class="sheet-backdrop" data-act="closeSheet"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>

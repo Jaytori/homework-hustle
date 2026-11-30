@@ -1,0 +1,114 @@
+# 🌴 Jungle Quest
+
+A family app for homework, chores and lessons, made for **Jacob 🐍**, **James 🐒** and **Mom 🦜**.
+
+- **Dashboard:** today's list, what's coming up in the next 7 days, XP, level and streak
+- **Tasks:** homework, chores and lessons, including repeating ones (every day, school days or set days)
+- **Calendar:** a month view plus a day timeline. Tap any empty time to slot in homework work-time.
+- **Level Up 🚀:** tips from teachers for each subject, plus a goal. Science and Visual Arts start as focus subjects for Jacob.
+- **Badges 🏆:** 21 badges, XP and levels, with confetti when you check things off
+- **Just me / Everyone:** see only your own list, or the whole family's
+- **Google Calendar sync:** tasks show up on the shared family calendar in each person's colour, and family events show up in the app
+
+The app is five files: `index.html`, `style.css`, `app.js`, `manifest.json`, `icon.png`. There's no build step and no server, and it's free to host.
+
+---
+
+## Part 1: Put it online with GitHub Pages (about 10 minutes, no coding)
+
+Use a computer for this part. It's much easier than a phone.
+
+1. **Make a new repository**
+   - Go to **github.com** and sign in.
+   - Click the **+** in the top-right, then **New repository**.
+   - Name it `jungle-quest`.
+   - Choose **Public**. Free GitHub accounts can only publish Pages from public repositories. That's fine here: only the app's code is public. Your family's tasks are never stored in GitHub. They live on your devices and in your Google Calendar.
+   - Click **Create repository**.
+
+2. **Upload the files**
+   - On the new, empty repository page, click the link **"uploading an existing file"**.
+   - Drag in all the files from this folder: `index.html`, `style.css`, `app.js`, `manifest.json`, `icon.png`, `README.md`.
+   - Scroll down and click **Commit changes**.
+
+3. **Turn on GitHub Pages**
+   - In the repository, click **Settings**, then **Pages** in the left menu.
+   - Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+   - Set **Branch** to **main** and the folder to **/ (root)**, then click **Save**.
+   - Wait 1–2 minutes and refresh. A link will appear that looks like this:
+     **`https://YOUR-USERNAME.github.io/jungle-quest/`**
+
+4. **Add it to each device's home screen** so it opens like a real app:
+   - **iPhone / iPad (Safari):** open the link, tap **Share**, then **Add to Home Screen**.
+   - **Android (Chrome):** open the link, tap the **⋮** menu, then **Add to Home screen**.
+
+### Updating the app later
+In the repository, click the file you want to change, then click the ✏️ pencil to edit it, then **Commit changes**. You can also use **Add file → Upload files** and drop in a new version, which replaces the old one. The site updates within a minute or two. On phones you may need to close and reopen the app.
+
+<details>
+<summary>Prefer the command line? (optional)</summary>
+
+```bash
+cd jungle-quest            # the folder with these files
+git init
+git add .
+git commit -m "Jungle Quest v1"
+git branch -M main
+git remote add origin https://github.com/YOUR-USERNAME/jungle-quest.git
+git push -u origin main
+```
+Then do step 3 above to turn on Pages. For later changes: `git add . && git commit -m "update" && git push`.
+</details>
+
+---
+
+## Part 2: Connect your shared Google Calendar (one time, about 15 minutes)
+
+The app works without this, but each device would then keep its own separate list. Once it's connected, everyone shares one family list through Google Calendar.
+
+Do this part **after** Part 1, because Google needs your GitHub Pages address.
+
+### A. Create a free Google "client ID"
+1. Go to **console.cloud.google.com** and sign in with the Google account that owns the family calendar.
+2. At the top, click the project picker, then **New project**. Name it `Jungle Quest` and click **Create**, then select it.
+3. Search the top bar for **Google Calendar API**, open it, and click **Enable**.
+4. Search for **Google Auth Platform** and open it. If you're asked to set up the app:
+   - **App name:** Jungle Quest. **Support email:** your email.
+   - **Audience:** External.
+   - **Contact info:** your email. Agree and **Create**.
+5. Go to **Audience**, then **Test users**, then **Add users**. Add every Google account that will sign in to the app (yours, and the boys' accounts if they have them). Leave the app in **Testing**. That's fine for a family.
+6. Go to **Clients**, then **Create client**:
+   - **Application type:** Web application. **Name:** Jungle Quest.
+   - Under **Authorized JavaScript origins**, click **Add URI** and enter
+     `https://YOUR-USERNAME.github.io`
+     (no `/jungle-quest`, no slash at the end).
+   - Click **Create**, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`). You don't need the client secret.
+   - Google notes it can take from 5 minutes to a few hours for this to start working.
+
+### B. Find your shared calendar's ID
+In Google Calendar on a computer, hover over the shared calendar in the left list, click **⋮**, then **Settings and sharing**. Scroll to **Integrate calendar** and copy the **Calendar ID** (it often looks like `abc123…@group.calendar.google.com`).
+*(Or skip this step: the app's **Find my calendars** button can list them for you.)*
+
+### C. Connect each device
+1. Open Jungle Quest, tap **⚙️**, and scroll to **Google Calendar sync**.
+2. Paste the **Client ID** and **Calendar ID**, then tap **Save & sync**.
+3. Sign in with Google and tap **Allow**. If you see "Google hasn't verified this app", tap **Continue**. It's your own app.
+
+Repeat on each device. Whoever signs in needs permission to **"Make changes to events"** on the shared calendar. If the boys don't have their own Google accounts, sign in with yours on their devices.
+
+### Good to know
+- For safety, Google sign-in lasts about an hour. After that, the sync button shows 🔑. Tap it once to sync again.
+- The app syncs by itself every 5 minutes while it's open, and a couple of seconds after any change.
+- Tasks appear on Google Calendar like `🐍 📚 Science: Lab report (due)`, in each person's colour. Checked-off tasks get a ✅. Homework work-times appear at the time they were planned.
+- If you move a task's time in Google Calendar, the app picks up the change.
+- Level Up tips and family settings are stored in one hidden event on **Jan 1, 2020** called "🌴 Jungle Quest app data". Please don't delete it.
+
+---
+
+## Customizing
+- **Names, emojis and subjects:** ⚙️ Settings → Family. Tap ⭐ on the Level Up page to mark a focus subject.
+- **XP values, level names and badges:** near the top of `app.js` (look for `TYPES`, `LEVELS` and `BADGES`).
+- **Colours:** the `DEFAULT_PEOPLE` list in `app.js`.
+- **Backup:** ⚙️ → Download backup / Restore backup.
+
+## Privacy
+Nothing is sent anywhere except your own Google Calendar, using your own sign-in. There are no ads, no tracking and no outside servers.
