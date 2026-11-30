@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-13'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-14'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -88,6 +88,7 @@ const S = {
   syncState: 'off',
   diag: store.get('diag', {}),
   showDone: store.get('showDone', false),
+  homeMode: 'hw',
 };
 function save(...keys) { keys.forEach(k => store.set(k, S[k])); }
 
@@ -397,83 +398,63 @@ function eventRow(e) {
 
 /* ---------- HOME ---------- */
 function viewHome() {
-  const me = person(S.me);
-  const st = stats(S.me);
-  const t = todayStr();
-  const todays = itemsOn(t).sort(sortByTime);
-  const od = overdue();
-  const doneCount = todays.filter(i => isDone(i, t)).length;
-  const hour = new Date().getHours();
-  const hi = hour < 12 ? 'Good morning' : hour < 17 ? 'Hey there' : 'Good evening';
+  const me = person(S.me), st = stats(S.me), t = todayStr();
+  const mode = S.homeMode === 'chores' ? 'chores' : 'hw';
+  const isHw = i => i.type === 'homework' || i.type === 'work';
+  const pick = mode === 'hw' ? isHw : (i => !isHw(i));
   let h = '';
 
   if (S.gcal.clientId && S.gcal.calendarId && S.syncState === 'signin')
     h += `<div class="banner">🔑 Sign in to sync with the family Google Calendar <button class="btn primary" data-act="sync">Sync</button></div>`;
 
-  h += `<section class="hero" style="${pStyle(me)}">
+  // slim header: who, level, XP
+  h += `<section class="hero mini" style="${pStyle(me)}">
     <div class="hero-row"><div class="pet">${me.emoji}</div>
-      <div><h1>${hi}, ${esc(me.name)}!</h1><div class="lvl">Level ${st.level} · ${levelName(st.level)}</div></div></div>
-    <div class="xpbar" aria-label="${st.into} of ${XP_PER_LEVEL} XP to next level"><i style="width:${st.into}%"></i></div>
-    <div class="hero-stats">
-      <span class="pill">⭐ ${st.xp} XP</span>
-      <span class="pill">🔥 ${st.streak} day streak</span>
-      <span class="pill">✅ ${doneCount}/${todays.length} today</span>
-    </div></section>`;
+      <div style="flex:1"><h1>${esc(me.name)} · Lvl ${st.level}</h1>
+      <div class="xpbar" aria-label="${st.into} of ${XP_PER_LEVEL} XP to next level"><i style="width:${st.into}%"></i></div>
+      <div class="lvl">⭐ ${st.xp} XP · 🔥 ${st.streak} day streak</div></div></div></section>`;
 
-  if (S.scope === 'all') {
-    h += `<div class="family">` + S.people.map(p => {
-      const its = live().filter(i => i.who === p.id && occursOn(i, t));
-      const dn = its.filter(i => isDone(i, t)).length;
-      const s = stats(p.id);
-      return `<div class="fam" style="${pStyle(p)}"><div class="e">${p.emoji}</div><b>${esc(p.name)}</b>
-        <div class="muted">Lvl ${s.level} · 🔥${s.streak}</div><div>${dn}/${its.length} done today</div>
-        <div class="mini"><i style="width:${its.length ? dn / its.length * 100 : 0}%"></i></div></div>`;
-    }).join('') + `</div>`;
-  }
+  // Homework | Chores & lessons switch
+  h += `<div class="seg" role="tablist">
+    <button role="tab" class="${mode === 'hw' ? 'on' : ''}" data-act="homeMode" data-v="hw">📚 Homework</button>
+    <button role="tab" class="${mode === 'chores' ? 'on' : ''}" data-act="homeMode" data-v="chores">🧹 Chores &amp; lessons</button></div>`;
 
-  // Level Up reminder for kids
-  const tipWho = me.kid ? me.id : null;
-  if (tipWho) {
-    const tips = tipsFor(tipWho).filter(x => !(x.doneDates || []).includes(t));
-    if (tips.length) {
-      const tip = tips[Math.floor(Date.now() / 86400000) % tips.length];
-      h += `<div class="tipcard"><div class="lbl">🚀 Today's Level Up · ${subjEmoji(tip.subject)} ${esc(tip.subject)}</div>
-        <div class="txt">${esc(tip.text)}</div>
-        <button class="btn sun" data-act="tip" data-id="${tip.id}">I did it today! +${TIP_XP} XP</button></div>`;
+  // in "Everyone" view, rows are grouped under each person
+  const rows = (list, dFor) => {
+    if (S.scope !== 'all') return list.map(i => taskRow(i, dFor(i))).join('');
+    return S.people.map(p => {
+      const mine = list.filter(i => i.who === p.id);
+      return mine.length ? `<div class="person-head" style="${pStyle(p)}">${p.emoji} ${esc(p.name)}</div>` + mine.map(i => taskRow(i, dFor(i), { noWho: true })).join('') : '';
+    }).join('');
+  };
+  const dOf = i => isRepeat(i) ? t : i.date;
+
+  const od = overdue().filter(pick).sort((a, b) => a.date < b.date ? -1 : 1);
+  const todayAll = itemsOn(t).filter(pick).sort(sortByTime);
+  const todo = todayAll.filter(i => !isDone(i, t));
+  const doneT = todayAll.filter(i => isDone(i, t));
+
+  h += `<div class="card">`;
+  if (od.length) h += `<div class="section-label">⚠️ Catch up</div>` + rows(od, i => i.date);
+  h += `<div class="section-label">🌞 Today</div>`;
+  h += todo.length ? rows(todo, dOf)
+    : `<div class="empty"><span class="big">${mode === 'hw' ? '🎉' : '🏝️'}</span>${mode === 'hw' ? 'No homework left today!' : 'No chores or lessons left today!'}</div>`;
+
+  if (mode === 'hw') {
+    const up = live().filter(inScope).filter(i => i.type === 'homework' && !i.done && i.date > t && i.date <= addDays(t, 7))
+      .sort((a, b) => a.date < b.date ? -1 : 1);
+    if (up.length) {
+      const shown = S.showUp ? up : up.slice(0, 3);
+      h += `<div class="section-label">🔭 Due this week</div>` + rows(shown, i => i.date);
+      if (up.length > 3) h += `<button class="btn" style="width:100%;margin-top:4px" data-act="toggleUp">${S.showUp ? '▲ Show less' : `▼ Show ${up.length - 3} more this week`}</button>`;
     }
   }
-
-  // Today
-  h += `<div class="card"><div class="card-title"><h3>🌞 Today</h3><small>${parseD(t).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</small></div>`;
-  if (!todays.length && !od.length) h += `<div class="empty"><span class="big">🏝️</span>Nothing for today. Tap <b>＋</b> to add something!</div>`;
-  if (S.scope === 'all') {
-    for (const p of S.people) {
-      const mine = [...od.filter(i => i.who === p.id), ...todays.filter(i => i.who === p.id)];
-      if (!mine.length) continue;
-      h += `<div class="person-head" style="${pStyle(p)}">${p.emoji} ${esc(p.name)}<span class="count">${mine.filter(i => isDone(i, i.date < t && !isRepeat(i) ? i.date : t)).length}/${mine.length}</span></div>`;
-      h += mine.map(i => taskRow(i, isRepeat(i) ? t : i.date, { noWho: true })).join('');
-    }
-  } else {
-    h += od.map(i => taskRow(i, i.date)).join('');
-    h += todays.map(i => taskRow(i, isRepeat(i) ? t : i.date)).join('');
+  if (doneT.length) {
+    h += `<button class="section-label done-toggle" data-act="toggleDoneList" aria-expanded="${S.showDone}">
+      ✅ Done today (${doneT.length}) <span>${S.showDone ? '▲ Hide' : '▼ Show'}</span></button>`;
+    if (S.showDone) h += rows(doneT, dOf);
   }
   h += `</div>`;
-
-  // Coming up (tasks only — family calendar events live in the Calendar tab)
-  let up = '';
-  for (let n = 1; n <= 7; n++) {
-    const d = addDays(t, n);
-    const its = itemsOn(d).filter(i => !(isRepeat(i) && i.type === 'chore')).sort(sortByTime);
-    if (!its.length) continue;
-    up += `<div class="section-label">${fmtDay(d)}</div>` + its.map(i => taskRow(i, d, { hideDue: i.type === 'homework' && i.date === d })).join('');
-  }
-  h += `<div class="card"><div class="card-title"><h3>🔭 Coming up</h3><small>next 7 days</small></div>${up || '<div class="empty">All clear this week! 🌴</div>'}</div>`;
-
-  // recent badges
-  const eb = earnedBadges(S.me);
-  h += `<div class="card"><div class="card-title"><h3>🏆 My badges</h3><button class="mini-btn" data-act="nav" data-v="badges">See all</button></div>
-    ${eb.length ? `<div class="badge-strip">${eb.slice(-8).reverse().map(b => `<span class="be" title="${esc(b.n)}">${b.e}</span>`).join('')}</div>`
-      : '<div class="muted">Finish your first task to earn your first badge! 🌱</div>'}</div>`;
   return h;
 }
 
@@ -1446,6 +1427,8 @@ const ACT = {
   savePlan: () => savePlan(),
   addFromPlan: () => { readPlan(); const pre = { date: P.date, time: P.time, type: 'chore', who: P.who }; closeSheet(); openAdd(pre); },
   filter: el => { S.taskFilter = el.dataset.v; render(); },
+  toggleUp: () => { S.showUp = !S.showUp; render(); },
+  homeMode: el => { S.homeMode = el.dataset.v; render(); },
   toggleDoneList: () => { S.showDone = !S.showDone; save('showDone'); render(); },
   pickDay: el => { S.calDay = el.dataset.d; S.calMonth = S.calDay.slice(0, 7); render(); },
   month: el => { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + +el.dataset.v, 1); S.calMonth = ds(d).slice(0, 7); render(); },

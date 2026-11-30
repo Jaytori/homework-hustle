@@ -296,3 +296,13 @@ code{background:#f1ead9; border-radius:6px; padding:1px 5px; font-size:.85em; wo
 .done-toggle{display:flex; align-items:center; justify-content:space-between; width:calc(100% - 8px); border:none;
   background:#efe6d2; border-radius:14px; padding:10px 14px; margin-top:20px; cursor:pointer}
 .done-toggle span{font-size:.85rem; text-transform:none; letter-spacing:0}
+
+/* ---------- slim home header & Homework/Chores switch ---------- */
+.hero.mini{padding:12px 14px; border-radius:20px}
+.hero.mini .pet{font-size:2.2rem; width:54px; height:54px; border-radius:16px}
+.hero.mini h1{font-size:1.25rem}
+.hero.mini .xpbar{margin:6px 0 4px; height:10px}
+.hero.mini .lvl{font-size:.85rem}
+.seg{display:flex; background:#efe6d2; border-radius:16px; padding:4px; margin-bottom:12px}
+.seg button{flex:1; border:none; background:transparent; border-radius:12px; padding:10px 6px; font-weight:800; font-size:.95rem; color:var(--ink-soft)}
+.seg button.on{background:#fff; color:var(--ink); box-shadow:0 2px 6px rgba(0,0,0,.08)}
