@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-5'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-6'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -49,7 +49,7 @@ const DEFAULT_PEOPLE = [
     subjects: ['Science', 'English', 'French', 'Visual Arts'], focus: ['Science', 'Visual Arts'] },
   { id: 'james', name: 'James', emoji: '🐒', color: '#e07b1a', soft: '#fdebd8', gcolor: '6', kid: true,
     subjects: ['Science', 'English', 'French', 'Visual Arts'], focus: [] },
-  { id: 'mom', name: 'Mom', emoji: '🦜', color: '#7b52c7', soft: '#ece4fa', gcolor: '3', kid: false,
+  { id: 'mom', name: 'Parent', emoji: '🦜', color: '#7b52c7', soft: '#ece4fa', gcolor: '3', kid: false,
     subjects: [], focus: [] },
 ];
 
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-5</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-6</p>`);
 }
 
 /* =========================================================
