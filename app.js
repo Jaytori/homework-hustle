@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-12'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-13'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -78,7 +78,6 @@ const S = {
   scope: store.get('scope', 'me'),
   seenBadges: store.get('seenBadges', {}),
   seenLevel: store.get('seenLevel', {}),
-  sound: store.get('sound', true),
   gcal: store.get('gcal', { clientId: '', calendarId: '', lastSync: null, consented: false }),
   view: 'home',
   calMonth: null,
@@ -209,7 +208,6 @@ function checkRewards(who, quiet) {
     const b = BADGES.find(x => x.id === fresh[fresh.length - 1]);
     setTimeout(() => {
       confetti([b.e, p.emoji, '⭐', '🎉']);
-      fanfare();
       openSheet(`<div class="celebrate" style="${pStyle(p)}">
         <div class="bigbadge">${b.e}</div>
         <h2>New badge${fresh.length > 1 ? 's' : ''}!</h2>
@@ -220,7 +218,6 @@ function checkRewards(who, quiet) {
   } else if (s.level > lvlBefore) {
     setTimeout(() => {
       confetti(['⬆️', p.emoji, '🌟', '🎊']);
-      fanfare();
       openSheet(`<div class="celebrate" style="${pStyle(p)}">
         <div class="bigbadge">${p.emoji}</div>
         <h2>Level ${s.level}!</h2>
@@ -259,23 +256,7 @@ function confetti(emojis = ['🎉', '⭐']) {
     if (t - t0 < 2600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
   })(t0);
 }
-function tones(freqs, gap = .08, len = .3) {
-  if (!S.sound) return;
-  try {
-    const ac = tones.ac || (tones.ac = new (window.AudioContext || window.webkitAudioContext)());
-    const t = ac.currentTime;
-    freqs.forEach((f, i) => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(.0001, t + i * gap);
-      g.gain.exponentialRampToValueAtTime(.18, t + i * gap + .02);
-      g.gain.exponentialRampToValueAtTime(.0001, t + i * gap + len);
-      o.connect(g).connect(ac.destination); o.start(t + i * gap); o.stop(t + i * gap + len + .05);
-    });
-  } catch (e) { /* sound is optional */ }
-}
-const ding = () => tones([659, 880, 1319]);
-const fanfare = () => tones([523, 659, 784, 1047, 784, 1047], .11, .35);
+/* The app is silent on purpose (no sounds in class). */
 
 let toastTimer;
 function toast(msg, ms = 2600) {
@@ -306,7 +287,6 @@ function toggleDone(id, d) {
     const early = it.type === 'homework' && !isRepeat(it) && todayStr() < it.date;
     const xp = TYPES[it.type].xp + (early ? EARLY_BONUS : 0);
     confetti([p.emoji, TYPES[it.type].emoji, '⭐']);
-    ding();
     toast(`${CHEERS[Math.floor(Math.random() * CHEERS.length)]} +${xp} XP${early ? ' 🐦 early bonus!' : ''}`);
     checkRewards(it.who);
   } else {
@@ -337,7 +317,7 @@ function toggleTip(id) {
   if (k >= 0) t.doneDates.splice(k, 1);
   else {
     t.doneDates.push(d);
-    confetti(['🚀', person(t.who).emoji, '💪']); ding();
+    confetti(['🚀', person(t.who).emoji, '💪']);
     toast(`Leveling up! +${TIP_XP} XP 🚀`);
     setTimeout(() => checkRewards(t.who), 10);
   }
@@ -913,8 +893,6 @@ function openSettings() {
   </div>
 
   ${syncCheckHtml()}
-  <div class="set-sec"><h3>🔊 Sounds</h3>
-    <div class="chips"><button class="chip ${S.sound ? 'on' : ''}" data-act="sound" data-v="1">On</button><button class="chip ${!S.sound ? 'on' : ''}" data-act="sound" data-v="0">Off</button></div></div>
 
   <div class="set-sec"><h3>💾 Backup</h3>
     <p class="help">Save a copy of everything (tasks, tips, badges) or move it to another device.</p>
@@ -1519,7 +1497,6 @@ const ACT = {
     S.gcal = { clientId: S.gcal.clientId, calendarId: '', lastSync: null, consented: false }; save('gcal'); setSync('off'); render();
   }),
   sync: () => sync(true),
-  sound: el => { S.sound = el.dataset.v === '1'; save('sound'); openSettings(); if (S.sound) ding(); },
   export: () => {
     const data = JSON.stringify({ app: 'homework-hustle', v: 1, exported: nowISO(), people: S.people, items: S.items, tips: S.tips }, null, 1);
     try {
