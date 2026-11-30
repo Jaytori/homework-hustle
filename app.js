@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-10'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-11'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -564,7 +564,6 @@ function viewCalendar() {
   const its = itemsOn(d);
   const evs = eventsOn(d);
   const inRange = x => x.time && toMins(x.time) >= START_H * 60 && toMins(x.time) < END_H * 60;
-  const allDay = its.filter(i => !inRange(i));
   const allDayEv = evs.filter(e => !inRange(e));
   const blocks = [
     ...its.filter(inRange).map(i => ({ kind: 'item', it: i, start: toMins(i.time), end: toMins(i.time) + Math.max(20, +i.duration || 30) })),
@@ -602,7 +601,7 @@ function viewCalendar() {
   </div>
   <div class="card">
     <div class="card-title"><h3>${fmtDay(d)}</h3><small>${parseD(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></div>
-    <div class="allday">${allDay.map(i => taskRow(i, isRepeat(i) ? d : i.date, { hideDue: i.date === d })).join('')}${allDayEv.map(eventRow).join('')}</div>
+    ${allDayEv.length ? `<div class="allday">${allDayEv.map(eventRow).join('')}</div>` : ''}
     <div class="hint">👆 Tap an empty time to plan homework time</div>
     <div class="timeline" id="timeline" style="height:${(END_H - START_H) * 2 * ROW}px">${tl}</div>
   </div>`;
@@ -817,7 +816,7 @@ function openItem(id, d) {
   if (it.subject) facts.push(`<li>${subjEmoji(it.subject)} ${esc(it.subject)}</li>`);
   facts.push(`<li>📅 ${it.type === 'homework' ? 'Due ' : ''}${fmtDay(it.date)}${it.time ? ` at ${fmtTime(it.time)} · ${fmtDur(it.duration)}` : ''}</li>`);
   if (isRepeat(it)) facts.push(`<li>🔁 ${repeatText(it)}</li>`);
-  if (it.notes) facts.push(`<li>📝 ${esc(it.notes).replace(/\n/g, '<br>')}</li>`);
+  if (it.notes) facts.push(`<li>📝 ${esc(it.notes).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>')}</li>`);
   if (it.type === 'work' && it.parentId) {
     const hw = S.items.find(i => i.id === it.parentId);
     if (hw) facts.push(`<li data-act="open" data-id="${hw.id}" style="cursor:pointer">📚 Part of: <u>${esc(hw.title)}</u></li>`);
@@ -921,10 +920,12 @@ function openSettings() {
     <p class="help">Save a copy of everything (tasks, tips, badges) or move it to another device.</p>
     <div class="btn-row"><button class="btn" data-act="export">⬇️ Download backup</button>
       <label class="btn" style="text-align:center">⬆️ Restore backup<input type="file" accept=".json,application/json" id="importFile" hidden></label></div>
+    <div class="btn-row"><label class="btn" style="text-align:center">➕ Add tasks from a plan file<input type="file" accept=".json,application/json" id="planFile" hidden></label></div>
+    <p class="help">A plan file adds new tasks and keeps everything that's already here.</p>
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-10</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v${APP_VERSION}</p>`);
 }
 
 function syncCheckHtml() {
@@ -1546,6 +1547,30 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#sheetWrap').classList.contains('open')) closeSheet();
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.enter) { e.preventDefault(); ACT[e.target.dataset.enter](e.target); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'planFile' || !e.target.files[0]) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if ((d.app !== 'homework-hustle' && d.app !== 'jungle-quest') || d.kind !== 'plan' || !Array.isArray(d.items)) throw new Error('not a plan file');
+      const have = new Set(S.items.filter(i => !i.deleted && i.planKey).map(i => i.planKey));
+      let added = 0;
+      d.items.forEach(x => {
+        if (!x || !x.title || !x.date || (x.planKey && have.has(x.planKey))) return;
+        const it = { id: uid(), who: S.people.some(p => p.id === x.who) ? x.who : kids()[0].id, type: TYPES[x.type] ? x.type : 'homework',
+          title: String(x.title).slice(0, 120), subject: x.subject || '', date: x.date, time: x.time || '', duration: +x.duration || 30,
+          repeat: 'none', days: [], notes: String(x.notes || '').slice(0, 1000), parentId: '', planKey: x.planKey || '',
+          done: false, doneAt: null, doneDates: [], createdAt: nowISO() };
+        touch(it); S.items.push(it); added++;
+      });
+      save('items'); closeSheet(); render(); scheduleSync();
+      toast(added ? `Added ${added} tasks from “${esc(d.name || 'the plan')}” 🎉` : 'Those tasks are already here 👍', 4200);
+    } catch (err) { toast('⚠️ That file didn’t work: ' + esc(err.message)); }
+  };
+  r.readAsText(e.target.files[0]);
+  e.target.value = '';
 });
 document.addEventListener('change', e => {
   if (e.target.id !== 'importFile' || !e.target.files[0]) return;
