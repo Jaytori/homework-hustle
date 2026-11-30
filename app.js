@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-2'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-3'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-2</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-3</p>`);
 }
 
 /* =========================================================
@@ -991,13 +991,15 @@ async function sync(interactive) {
     const tok = await getToken(interactive);
     if (!tok) { setSync('signin'); return; }
     if (!S.gcal.consented) { S.gcal.consented = true; save('gcal'); }
+    const adopted = await adoptTaggedEvents();
     await pullItems();
     await pushItems();
     await syncMeta();
     await pullFamilyEvents();
     S.gcal.lastSync = nowISO(); save('gcal');
     setSync('ok');
-    if (interactive) toast('Synced with Google Calendar ✅');
+    if (adopted) toast(`📥 Added ${adopted} task${adopted === 1 ? '' : 's'} from Google Calendar`, 4000);
+    else if (interactive) toast('Synced with Google Calendar ✅');
     checkRewards(S.me);
   } catch (e) {
     console.error(e);
@@ -1018,6 +1020,7 @@ function itemToEvent(it) {
     summary: `${doneMark}${p.emoji} ${TYPES[it.type].emoji} ${label}`,
     description: (it.notes ? it.notes + '\n\n' : '') + FOOTER,
     colorId: p.gcolor, status: 'confirmed',
+    ...(it.location ? { location: it.location } : {}),
     extendedProperties: { shared: {
       jqApp: '1', jqId: it.id, jqWho: it.who, jqType: it.type, jqTitle: it.title.slice(0, 900), jqSubj: it.subject || '',
       jqParent: it.parentId || '', jqDone: it.done ? '1' : '0', jqDoneAt: it.doneAt || '',
@@ -1062,11 +1065,50 @@ function eventToItem(ev) {
   const notes = [FOOTER, ...OLD_FOOTERS].reduce((t, f) => t.replace(f, ''), ev.description || '').trim();
   return {
     id: x.jqId, who: x.jqWho || 'jacob', type: TYPES[x.jqType] ? x.jqType : 'chore', title: x.jqTitle || ev.summary || '',
-    subject: x.jqSubj || '', date, time, duration, repeat, days, notes, parentId: x.jqParent || '',
+    subject: x.jqSubj || '', date, time, duration, repeat, days, notes, parentId: x.jqParent || '', location: ev.location || '',
     done: x.jqDone === '1', doneAt: x.jqDoneAt || null,
     doneDates: (x.jqDoneDates || '').split(',').filter(Boolean).map(d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`),
     updatedAt: ev.updated, gcalId: ev.id, dirty: false,
   };
+}
+/* Events someone typed straight into Google Calendar with a family emoji in the title
+   (🐍 Jacob, 🐒 James, …) become app tasks for that person. We only add hidden
+   properties to the event — its title, time and colour stay as they were. */
+const PICTO_RE = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}️‍]/gu;
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function guessType(text, timed) {
+  if (/📚|⏱️|homework|\bhw\b|assignment|worksheet|quiz|test|exam|project|study|due/i.test(text)) return 'homework';
+  if (/🎵|🎹|🏊|⚽|lesson|practice|class|tutor|piano|swim|music|soccer|hockey|dance|karate/i.test(text)) return 'lesson';
+  if (/🧹|chore|clean|tidy|dishes|dishwasher|laundry|garbage|trash|recycling|vacuum|feed|walk the dog|make (my |the )?bed/i.test(text)) return 'chore';
+  return timed ? 'lesson' : 'homework';
+}
+const SIMPLE_RRULE = /^RRULE:FREQ=(DAILY|WEEKLY)(;WKST=[A-Z]{2})?(;BYDAY=[A-Z,]+)?(;WKST=[A-Z]{2})?$/;
+async function adoptTaggedEvents() {
+  const t = todayStr();
+  const evs = await listAll({ timeMin: parseD(addDays(t, -35)).toISOString(), timeMax: parseD(addDays(t, 120)).toISOString() });
+  let n = 0;
+  for (const ev of evs) {
+    if (ev.status === 'cancelled' || ev.recurringEventId || !ev.start) continue;
+    const sh = (ev.extendedProperties && ev.extendedProperties.shared) || {};
+    if (sh.jqApp || sh.jqMeta) continue;
+    const sum = ev.summary || '';
+    const hit = S.people.map(p => ({ p, i: p.emoji ? sum.indexOf(p.emoji) : -1 })).filter(x => x.i >= 0).sort((a, b) => a.i - b.i)[0];
+    if (!hit) continue;
+    // repeating events the app can't represent exactly (monthly, "until", every-other-week…) are left alone
+    if ((ev.recurrence || []).length && !(ev.recurrence.length === 1 && SIMPLE_RRULE.test(ev.recurrence[0]))) continue;
+    const who = hit.p;
+    let title = sum.replace(PICTO_RE, '').replace(/\(due\)/i, '').replace(/\s+/g, ' ').trim().replace(/^[-–—:·|]+\s*/, '');
+    const subject = (who.subjects || []).find(sj => new RegExp('\\b' + escRe(sj) + '\\b', 'i').test(title)) || '';
+    if (subject) title = title.replace(new RegExp('^' + escRe(subject) + '\\s*[:\\-–]\\s*', 'i'), '') || title;
+    const shared = { jqApp: '1', jqId: uid(), jqWho: who.id, jqType: guessType(sum, !!ev.start.dateTime),
+      jqTitle: (title || 'Task').slice(0, 900), jqSubj: subject, jqParent: '', jqDone: sum.trim().startsWith('✅') ? '1' : '0',
+      jqDoneAt: '', jqDoneDates: '', jqDur: '30' };
+    try {
+      await api(`${calPath()}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ extendedProperties: { shared } }) });
+      n++;
+    } catch (e) { if (e.message === 'AUTH') throw e; console.warn('Could not import', sum, e); }
+  }
+  return n;
 }
 async function pullItems() {
   const evs = await listAll({ sharedExtendedProperty: 'jqApp=1' });

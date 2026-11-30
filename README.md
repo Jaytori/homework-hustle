@@ -95,6 +95,13 @@ In Google Calendar on a computer, hover over the shared calendar in the left lis
 
 Repeat on each device. Whoever signs in needs permission to **"Make changes to events"** on the shared calendar. If the boys don't have their own Google accounts, sign in with yours on their devices.
 
+### Adding tasks straight from Google Calendar
+Put the person's emoji anywhere in an event's title, like `🐍 Science lab report` or `🐒 Piano lesson`. On the next sync it becomes a task for that person.
+- **Type:** words like *homework, quiz, project, due* (or 📚) make it homework. *Lesson, practice, class* (or 🎵) make it a lesson. *Clean, dishes, garbage, chore* (or 🧹) make it a chore. With none of those, an all-day event becomes homework and a timed event becomes a lesson.
+- **Subject:** if the title mentions one of the child's subjects (e.g. *Science*), it's set automatically.
+- Repeating events work if they repeat daily or weekly. Monthly or "until a date" events are left as plain calendar events.
+- When a task is checked off in the app, its calendar title gets a ✅.
+
 ### Good to know
 - For safety, Google sign-in lasts about an hour. After that, the sync button shows 🔑. Tap it once to sync again.
 - The app syncs by itself every 5 minutes while it's open, and a couple of seconds after any change.
