@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-1'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-2'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -463,7 +463,7 @@ function viewHome() {
 
   // Today
   h += `<div class="card"><div class="card-title"><h3>🌞 Today</h3><small>${parseD(t).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</small></div>`;
-  if (!todays.length && !od.length && !eventsOn(t).length) h += `<div class="empty"><span class="big">🏝️</span>Nothing for today. Tap <b>＋</b> to add something!</div>`;
+  if (!todays.length && !od.length) h += `<div class="empty"><span class="big">🏝️</span>Nothing for today. Tap <b>＋</b> to add something!</div>`;
   if (S.scope === 'all') {
     for (const p of S.people) {
       const mine = [...od.filter(i => i.who === p.id), ...todays.filter(i => i.who === p.id)];
@@ -475,17 +475,15 @@ function viewHome() {
     h += od.map(i => taskRow(i, i.date)).join('');
     h += todays.map(i => taskRow(i, isRepeat(i) ? t : i.date)).join('');
   }
-  h += eventsOn(t).map(eventRow).join('');
   h += `</div>`;
 
-  // Coming up
+  // Coming up (tasks only — family calendar events live in the Calendar tab)
   let up = '';
   for (let n = 1; n <= 7; n++) {
     const d = addDays(t, n);
     const its = itemsOn(d).filter(i => !(isRepeat(i) && i.type === 'chore')).sort(sortByTime);
-    const evs = eventsOn(d);
-    if (!its.length && !evs.length) continue;
-    up += `<div class="section-label">${fmtDay(d)}</div>` + its.map(i => taskRow(i, d, { hideDue: i.type === 'homework' && i.date === d })).join('') + evs.map(eventRow).join('');
+    if (!its.length) continue;
+    up += `<div class="section-label">${fmtDay(d)}</div>` + its.map(i => taskRow(i, d, { hideDue: i.type === 'homework' && i.date === d })).join('');
   }
   h += `<div class="card"><div class="card-title"><h3>🔭 Coming up</h3><small>next 7 days</small></div>${up || '<div class="empty">All clear this week! 🌴</div>'}</div>`;
 
@@ -915,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-1</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-2</p>`);
 }
 
 /* =========================================================
