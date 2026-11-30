@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-7'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-8'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-7</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-8</p>`);
 }
 
 /* =========================================================
@@ -1000,15 +1000,18 @@ async function sync(interactive) {
     await pushItems();
     await syncMeta();
     await pullFamilyEvents();
+    const before = new Set(live().filter(i => i.gtask).map(i => i.id));
+    await syncTasksMirror();
+    adopted += live().filter(i => i.gtask && !before.has(i.id)).length;
     if (gTasksOK) {
-      try { adopted += await syncGoogleTasks(); }
+      try { adopted += await syncGoogleTasks(); await syncTasksMirror(); }
       catch (e) {
         if (e.message === 'AUTH') throw e;
         console.warn('Google Tasks', e);
         if (!tasksWarned) { tasksWarned = true;
           toast(/has not been used|disabled|SERVICE_DISABLED/i.test(e.message) ? '⚠️ To bring in Google Tasks, turn on the “Google Tasks API” in Google Cloud' : '⚠️ Google Tasks: ' + esc(e.message), 7000); }
       }
-    } else if (!tasksWarned && S.items.some(i => i.gtask)) { tasksWarned = true; toast('Tap 🔑 and allow Tasks access to sync Google Tasks', 5000); }
+    }
     S.gcal.lastSync = nowISO(); save('gcal');
     setSync('ok');
     if (adopted) toast(`📥 Added ${adopted} task${adopted === 1 ? '' : 's'} from Google`, 4000);
@@ -1113,7 +1116,7 @@ async function adoptTaggedEvents() {
   for (const ev of evs) {
     if (ev.status === 'cancelled' || ev.recurringEventId || !ev.start) continue;
     const sh = (ev.extendedProperties && ev.extendedProperties.shared) || {};
-    if (sh.jqApp || sh.jqMeta) continue;
+    if (sh.jqApp || sh.jqMeta || sh.jqTasks) continue;
     const sum = ev.summary || '';
     const hit = peopleIn(sum)[0];
     if (!hit) continue;
@@ -1133,27 +1136,49 @@ async function adoptTaggedEvents() {
   return n;
 }
 /* ---------- Google Tasks (the check-circle to-dos shown in Google Calendar) ----------
-   Tasks with a family emoji in the title become app tasks. Checking one off in the app ticks it
-   off in Google Tasks and vice versa. A task tagged for two kids is ticked off in Google once
-   both have done it. Titles and dates are edited in Google Tasks, not in the app. */
-async function syncGoogleTasks() {
-  // 1) send check-offs made in the app
-  const groups = {};
-  for (const it of S.items) if (it.gtask && !it.deleted) (groups[it.gtask.id] = groups[it.gtask.id] || []).push(it);
-  for (const [tid, its] of Object.entries(groups)) {
-    if (!its.some(i => i.dirty)) continue;
-    const allDone = its.every(i => i.done);
-    await api(`${GTASKS}/lists/${encodeURIComponent(its[0].gtask.list)}/tasks/${encodeURIComponent(tid)}`, { method: 'PATCH',
-      body: JSON.stringify(allDone ? { status: 'completed' } : { status: 'needsAction', completed: null }) });
-    its.forEach(i => { i.dirty = false; });
+   Google Tasks belong to one Google account and can't be shared like a calendar. So every phone
+   that CAN see tagged tasks copies them into a hidden "mirror" event on the family calendar, and
+   every phone (whatever account it uses) reads them from there. Ticks made on any phone travel
+   through the mirror, and a phone with access to that Google account ticks them off in Google Tasks.
+   A task tagged for two kids is ticked off in Google once both have done it.
+   Titles and dates come from Google Tasks; they're edited there, not in the app. */
+const MIRROR_TITLE = '📚 Homework Hustle Google Tasks (please don’t delete)';
+const packG = i => i.deleted ? [i.id, 0, i.updatedAt || nowISO()]
+  : [i.id, 1, i.updatedAt || '', i.who, i.type, i.title, i.subject || '', i.date, (i.notes || '').slice(0, 200), i.done ? 1 : 0, i.doneAt || '', i.gtask.list, i.gtask.id];
+const unpackG = a => a[1] === 0 ? { id: a[0], deleted: true, updatedAt: a[2], gtask: { list: '', id: '' } }
+  : { id: a[0], updatedAt: a[2], who: a[3], type: a[4], title: a[5], subject: a[6], date: a[7], notes: a[8], done: !!a[9], doneAt: a[10] || null,
+      gtask: { list: a[11], id: a[12] }, time: '', duration: 30, repeat: 'none', days: [], parentId: '', doneDates: [], dirty: false };
+
+async function syncTasksMirror() {
+  const evs = await listAll({ sharedExtendedProperty: 'jqTasks=1' });
+  const ev = evs.find(e => e.status !== 'cancelled');
+  let remote = [];
+  if (ev) { try { remote = (JSON.parse(ev.description || '{}').t || []).map(unpackG); } catch (e) { remote = []; } }
+  for (const r of remote) {
+    const idx = S.items.findIndex(i => i.id === r.id);
+    if (idx < 0) S.items.push(r);
+    else if ((r.updatedAt || '') > (S.items[idx].updatedAt || '')) S.items[idx] = r;
   }
+  // tidy: forget tombstones after 30 days and finished tasks after 21 days
+  const cut30 = new Date(Date.now() - 30 * 864e5).toISOString(), cut21 = new Date(Date.now() - 21 * 864e5).toISOString();
+  S.items = S.items.filter(i => !i.gtask || !(i.deleted ? (i.updatedAt || '') < cut30 : (i.done && (i.doneAt || i.updatedAt || '') < cut21)));
   save('items');
-  // 2) bring in tasks from every task list
+  const payload = JSON.stringify({ v: 1, t: S.items.filter(i => i.gtask && !i.sample).map(packG) });
+  if (ev && ev.description === payload) return;
+  if (!ev && payload === '{"v":1,"t":[]}') return;
+  const body = JSON.stringify({ summary: MIRROR_TITLE, description: payload, start: { date: '2020-01-01' }, end: { date: '2020-01-02' },
+    transparency: 'transparent', extendedProperties: { shared: { jqTasks: '1' } } });
+  if (ev) await api(`${calPath()}/events/${encodeURIComponent(ev.id)}`, { method: 'PUT', body });
+  else await api(`${calPath()}/events`, { method: 'POST', body });
+}
+
+async function syncGoogleTasks() {
   const lists = []; let lp = '';
   do {
     const r = await api(`${GTASKS}/users/@me/lists?maxResults=100${lp ? '&pageToken=' + encodeURIComponent(lp) : ''}`);
     lists.push(...(r.items || [])); lp = r.nextPageToken;
   } while (lp);
+  const listIds = new Set(lists.map(l => l.id));
   const seen = new Set(), t0 = todayStr();
   let added = 0;
   for (const L of lists) {
@@ -1166,30 +1191,48 @@ async function syncGoogleTasks() {
         if (t.deleted) continue;
         const hits = peopleIn(t.title || '');
         if (!hits.length) continue;
-        const done = t.status === 'completed';
-        if (done && t.completed && Date.now() - new Date(t.completed) > 60 * 864e5) continue; // skip old finished ones
+        if (t.status === 'completed' && t.completed && Date.now() - new Date(t.completed) > 21 * 864e5) continue;
         const clean = cleanTitle(t.title);
-        for (const { p } of hits) {
-          const id = 'gt_' + t.id + (hits.length > 1 ? '_' + p.id : '');
-          seen.add(id);
-          const idx = S.items.findIndex(i => i.id === id), local = S.items[idx];
-          if (local && local.dirty) continue; // our check-off is still on its way
+        const ids = hits.map(({ p }) => 'gt_' + t.id + (hits.length > 1 ? '_' + p.id : ''));
+        ids.forEach(id => seen.add(id));
+        const locals = ids.map(id => { const l = S.items.find(i => i.id === id); return l && !l.deleted ? l : null; });
+        const content = (p, l) => {
           const subject = findSubject(p, clean);
-          // tasks with no due date stay on "today" until they're done
-          const date = t.due ? t.due.slice(0, 10) : (local && (local.done || local.date >= t0) ? local.date : t0);
-          // for a task shared by two kids, Google only knows "both done", so keep each kid's own tick otherwise
-          const isDoneNow = hits.length > 1 && !done && local ? local.done : done;
-          const item = { ...(local || {}), id, who: p.id, type: guessType(t.title, false), title: stripSubject(clean, subject) || 'Task',
-            subject, date, time: '', duration: 30, repeat: 'none', days: [], notes: (t.notes || '').trim(), parentId: '',
-            done: isDoneNow, doneAt: isDoneNow ? ((local && local.doneAt) || t.completed || nowISO()) : null, doneDates: [],
-            gtask: { list: L.id, id: t.id }, updatedAt: t.updated || nowISO(), dirty: false };
-          if (local) S.items[idx] = item; else { S.items.push(item); added++; }
+          return { who: p.id, type: guessType(t.title, false), title: stripSubject(clean, subject) || 'Task', subject,
+            date: t.due ? t.due.slice(0, 10) : (l && (l.done || l.date >= t0) ? l.date : t0),
+            notes: (t.notes || '').trim(), time: '', duration: 30, repeat: 'none', days: [], parentId: '', doneDates: [],
+            gtask: { list: L.id, id: t.id } };
+        };
+        let remoteDone = t.status === 'completed';
+        const newest = locals.filter(Boolean).map(l => l.updatedAt || '').sort().pop() || '';
+        if (locals.every(Boolean) && newest > (t.updated || '')) {
+          // a tick made in the app (on any phone) is newer than Google: send it to Google Tasks
+          const want = locals.every(l => l.done);
+          if (want !== remoteDone) {
+            await api(`${GTASKS}/lists/${encodeURIComponent(L.id)}/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH',
+              body: JSON.stringify(want ? { status: 'completed' } : { status: 'needsAction', completed: null }) });
+          }
+          hits.forEach(({ p }, k) => Object.assign(locals[k], content(p, locals[k])));
+        } else {
+          // Google is newer (or the task is new): take Google's version
+          hits.forEach(({ p }, k) => {
+            const l = locals[k];
+            const done = remoteDone || (hits.length > 1 && l ? l.done : false); // shared task: keep each kid's own tick until both are done
+            const item = { ...(l || {}), ...content(p, l), id: ids[k], done,
+              doneAt: done ? ((l && l.doneAt) || t.completed || nowISO()) : null, updatedAt: t.updated || nowISO(), dirty: false };
+            delete item.deleted;
+            const idx = S.items.findIndex(i => i.id === ids[k]);
+            if (idx >= 0) S.items[idx] = item; else S.items.push(item);
+            if (!l) added++;
+          });
         }
       }
       tp = r.nextPageToken;
     } while (tp);
   }
-  S.items = S.items.filter(i => !(i.gtask && !i.dirty && !seen.has(i.id))); // deleted in Google Tasks
+  // tasks deleted (or long finished) in this Google account: leave a tombstone so other phones drop them too
+  S.items = S.items.map(i => (i.gtask && !i.deleted && listIds.has(i.gtask.list) && !seen.has(i.id))
+    ? { id: i.id, deleted: true, updatedAt: nowISO(), gtask: { list: '', id: '' } } : i);
   save('items');
   return added;
 }
@@ -1289,7 +1332,7 @@ async function pullFamilyEvents() {
   const evs = await listAll({ singleEvents: 'true', orderBy: 'startTime',
     timeMin: parseD(addDays(t, -35)).toISOString(), timeMax: parseD(addDays(t, 120)).toISOString() });
   S.events = evs.filter(e => e.status !== 'cancelled' && !(e.extendedProperties && e.extendedProperties.shared &&
-    (e.extendedProperties.shared.jqApp || e.extendedProperties.shared.jqMeta))).map(e => {
+    (e.extendedProperties.shared.jqApp || e.extendedProperties.shared.jqMeta || e.extendedProperties.shared.jqTasks))).map(e => {
     if (e.start.date) return { id: e.id, title: e.summary || '(busy)', date: e.start.date, endDate: addDays(e.end.date, -1), time: '', duration: 0, location: e.location || '', link: e.htmlLink || '' };
     const s = new Date(e.start.dateTime), en = new Date(e.end.dateTime);
     return { id: e.id, title: e.summary || '(busy)', date: ds(s), endDate: ds(s), time: hhmm(s), duration: Math.round((en - s) / 60000), location: e.location || '', link: e.htmlLink || '' };
