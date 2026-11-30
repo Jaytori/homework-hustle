@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-4'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-5'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-4</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-5</p>`);
 }
 
 /* =========================================================
@@ -991,8 +991,8 @@ async function sync(interactive) {
     const tok = await getToken(interactive);
     if (!tok) { setSync('signin'); return; }
     if (!S.gcal.consented) { S.gcal.consented = true; save('gcal'); }
-    const adopted = await adoptTaggedEvents();
-    await pullItems();
+    let adopted = await adoptTaggedEvents();
+    adopted += await pullItems();
     await pushItems();
     await syncMeta();
     await pullFamilyEvents();
@@ -1015,7 +1015,8 @@ function itemToEvent(it) {
   const p = person(it.who);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const doneMark = !isRepeat(it) && it.done ? '✅ ' : '';
-  const label = it.type === 'work' ? `Work on ${it.subject ? it.subject + ': ' : ''}${it.title}` : `${it.subject ? it.subject + ': ' : ''}${it.title}${it.type === 'homework' ? ' (due)' : ''}`;
+  const subj = it.subject && !it.title.toLowerCase().startsWith(it.subject.toLowerCase()) ? it.subject + ': ' : '';
+  const label = it.type === 'work' ? `Work on ${subj}${it.title}` : `${subj}${it.title}${it.type === 'homework' && !/\bdue\b/i.test(it.title) ? ' (due)' : ''}`;
   const ev = {
     summary: `${doneMark}${p.emoji} ${TYPES[it.type].emoji} ${label}`,
     description: (it.notes ? it.notes + '\n\n' : '') + FOOTER,
@@ -1113,10 +1114,12 @@ async function adoptTaggedEvents() {
 async function pullItems() {
   const evs = await listAll({ sharedExtendedProperty: 'jqApp=1' });
   const seen = new Set();
+  let split = 0;
   for (const ev of evs) {
     const x = ev.extendedProperties && ev.extendedProperties.shared;
     if (!x || !x.jqId || ev.status === 'cancelled') continue;
     seen.add(x.jqId);
+    split += await splitShared(ev, x);
     const idx = S.items.findIndex(i => i.id === x.jqId);
     const local = S.items[idx];
     const remote = eventToItem(ev);
@@ -1126,6 +1129,28 @@ async function pullItems() {
   // anything that was on the calendar before but got deleted there
   S.items = S.items.filter(i => !(i.gcalId && !i.dirty && !seen.has(i.id)));
   save('items');
+  return split;
+}
+/* An event tagged with more than one family emoji (e.g. "🐍🐒 Science project") is shared:
+   the event stays with the first person, and everyone else gets their own copy of the task
+   (its own check-off, XP and calendar entry). */
+async function splitShared(ev, x) {
+  const sum = ev.summary || '';
+  const others = S.people.filter(p => p.id !== x.jqWho && p.emoji && sum.includes(p.emoji) && !(x.jqTitle || '').includes(p.emoji));
+  if (!others.length) return 0;
+  for (const o of others) {
+    const copy = eventToItem({ ...ev, recurrence: ev.recurrence, extendedProperties: { shared: {
+      ...x, jqId: uid(), jqWho: o.id, jqParent: '',
+      jqSubj: (o.subjects || []).some(sj => sj.toLowerCase() === (x.jqSubj || '').toLowerCase()) ? x.jqSubj : '' } } });
+    copy.gcalId = null; copy.dirty = true; copy.updatedAt = nowISO();
+    S.items.push(copy);
+  }
+  let rest = sum;
+  others.forEach(o => { rest = rest.split(o.emoji).join(''); });
+  rest = rest.replace(/\s+/g, ' ').trim();
+  const r = await api(`${calPath()}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ summary: rest }) });
+  ev.summary = rest; if (r && r.updated) ev.updated = r.updated;
+  return others.length;
 }
 async function pushItems() {
   for (const it of [...S.items]) {
