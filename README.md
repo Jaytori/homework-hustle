@@ -1,4 +1,4 @@
-# 🌴 Jungle Quest
+# 📚 Homework Hustle
 
 A family app for homework, chores and lessons, made for **Jacob 🐍**, **James 🐒** and **Mom 🦜**.
 
@@ -21,7 +21,7 @@ Use a computer for this part. It's much easier than a phone.
 1. **Make a new repository**
    - Go to **github.com** and sign in.
    - Click the **+** in the top-right, then **New repository**.
-   - Name it `jungle-quest`.
+   - Name it `homework-hustle`.
    - Choose **Public**. Free GitHub accounts can only publish Pages from public repositories. That's fine here: only the app's code is public. Your family's tasks are never stored in GitHub. They live on your devices and in your Google Calendar.
    - Click **Create repository**.
 
@@ -35,7 +35,7 @@ Use a computer for this part. It's much easier than a phone.
    - Under **Build and deployment**, set **Source** to **Deploy from a branch**.
    - Set **Branch** to **main** and the folder to **/ (root)**, then click **Save**.
    - Wait 1–2 minutes and refresh. A link will appear that looks like this:
-     **`https://YOUR-USERNAME.github.io/jungle-quest/`**
+     **`https://YOUR-USERNAME.github.io/homework-hustle/`**
 
 4. **Add it to each device's home screen** so it opens like a real app:
    - **iPhone / iPad (Safari):** open the link, tap **Share**, then **Add to Home Screen**.
@@ -48,12 +48,12 @@ In the repository, click the file you want to change, then click the ✏️ penc
 <summary>Prefer the command line? (optional)</summary>
 
 ```bash
-cd jungle-quest            # the folder with these files
+cd homework-hustle            # the folder with these files
 git init
 git add .
-git commit -m "Jungle Quest v1"
+git commit -m "Homework Hustle v1"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/jungle-quest.git
+git remote add origin https://github.com/YOUR-USERNAME/homework-hustle.git
 git push -u origin main
 ```
 Then do step 3 above to turn on Pages. For later changes: `git add . && git commit -m "update" && git push`.
@@ -69,18 +69,18 @@ Do this part **after** Part 1, because Google needs your GitHub Pages address.
 
 ### A. Create a free Google "client ID"
 1. Go to **console.cloud.google.com** and sign in with the Google account that owns the family calendar.
-2. At the top, click the project picker, then **New project**. Name it `Jungle Quest` and click **Create**, then select it.
+2. At the top, click the project picker, then **New project**. Name it `Homework Hustle` and click **Create**, then select it.
 3. Search the top bar for **Google Calendar API**, open it, and click **Enable**.
 4. Search for **Google Auth Platform** and open it. If you're asked to set up the app:
-   - **App name:** Jungle Quest. **Support email:** your email.
+   - **App name:** Homework Hustle. **Support email:** your email.
    - **Audience:** External.
    - **Contact info:** your email. Agree and **Create**.
 5. Go to **Audience**, then **Test users**, then **Add users**. Add every Google account that will sign in to the app (yours, and the boys' accounts if they have them). Leave the app in **Testing**. That's fine for a family.
 6. Go to **Clients**, then **Create client**:
-   - **Application type:** Web application. **Name:** Jungle Quest.
+   - **Application type:** Web application. **Name:** Homework Hustle.
    - Under **Authorized JavaScript origins**, click **Add URI** and enter
      `https://YOUR-USERNAME.github.io`
-     (no `/jungle-quest`, no slash at the end).
+     (no `/homework-hustle`, no slash at the end).
    - Click **Create**, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`). You don't need the client secret.
    - Google notes it can take from 5 minutes to a few hours for this to start working.
 
@@ -89,7 +89,7 @@ In Google Calendar on a computer, hover over the shared calendar in the left lis
 *(Or skip this step: the app's **Find my calendars** button can list them for you.)*
 
 ### C. Connect each device
-1. Open Jungle Quest, tap **⚙️**, and scroll to **Google Calendar sync**.
+1. Open Homework Hustle, tap **⚙️**, and scroll to **Google Calendar sync**.
 2. Paste the **Client ID** and **Calendar ID**, then tap **Save & sync**.
 3. Sign in with Google and tap **Allow**. If you see "Google hasn't verified this app", tap **Continue**. It's your own app.
 
@@ -100,7 +100,7 @@ Repeat on each device. Whoever signs in needs permission to **"Make changes to e
 - The app syncs by itself every 5 minutes while it's open, and a couple of seconds after any change.
 - Tasks appear on Google Calendar like `🐍 📚 Science: Lab report (due)`, in each person's colour. Checked-off tasks get a ✅. Homework work-times appear at the time they were planned.
 - If you move a task's time in Google Calendar, the app picks up the change.
-- Level Up tips and family settings are stored in one hidden event on **Jan 1, 2020** called "🌴 Jungle Quest app data". Please don't delete it.
+- Level Up tips and family settings are stored in one hidden event on **Jan 1, 2020** called "📚 Homework Hustle app data". Please don't delete it.
 
 ---
 

@@ -1,5 +1,5 @@
 /* =========================================================
-   Jungle Quest — homework, chores & lessons for the family
+   Homework Hustle — homework, chores & lessons for the family
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
@@ -348,7 +348,7 @@ function toggleTip(id) {
 function render() {
   if (!S.me) {
     $('#top').innerHTML = '';
-    $('#view').innerHTML = `<div class="card empty"><span class="big">🌴</span><h2>Jungle Quest</h2><p>Who’s using the app?</p>
+    $('#view').innerHTML = `<div class="card empty"><span class="big">📚</span><h2>Homework Hustle</h2><p>Who’s using the app?</p>
       <button class="btn primary big" data-act="switch">Pick your animal</button></div>`;
     return;
   }
@@ -704,7 +704,7 @@ function askConfirm(msg, yesLabel, onYes) {
 
 /* ---------- who's using the app ---------- */
 function openSwitch(first) {
-  openSheet(`<h2>${first ? '🌴 Welcome to Jungle Quest!' : 'Who’s using the app?'}</h2>
+  openSheet(`<h2>${first ? '📚 Welcome to Homework Hustle!' : 'Who’s using the app?'}</h2>
     ${first ? '<p class="muted">Track homework, chores and lessons, earn XP and collect badges. Who are you?</p>' : ''}
     <div class="pick">${S.people.map(p => `<button style="${pStyle(p)}" class="${p.id === S.me ? 'on' : ''}" data-act="pickMe" data-v="${p.id}">
       <span class="e">${p.emoji}</span><span><b>${esc(p.name)}</b><small>${p.kid ? 'See my quests' : 'Parent view — see everyone'}</small></span></button>`).join('')}</div>`);
@@ -914,7 +914,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Jungle Quest 🌴 v1.0</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v1.1</p>`);
 }
 
 /* =========================================================
@@ -924,7 +924,8 @@ function openSettings() {
    ========================================================= */
 const GCAL = 'https://www.googleapis.com/calendar/v3';
 const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
-const FOOTER = '— Added with Jungle Quest 🌴';
+const FOOTER = '— Added with Homework Hustle 📚';
+const OLD_FOOTERS = ['— Added with Jungle Quest 🌴'];
 let gToken = null, gTokenExp = 0, syncing = false, syncTimer = null;
 try { const t = JSON.parse(sessionStorage.getItem('jq.token') || 'null'); if (t && t.exp > Date.now()) { gToken = t.token; gTokenExp = t.exp; } } catch (e) { }
 
@@ -1059,7 +1060,7 @@ function eventToItem(ev) {
       if (repeat === 'weekdays') days = [];
     }
   }
-  const notes = (ev.description || '').replace(FOOTER, '').trim();
+  const notes = [FOOTER, ...OLD_FOOTERS].reduce((t, f) => t.replace(f, ''), ev.description || '').trim();
   return {
     id: x.jqId, who: x.jqWho || 'jacob', type: TYPES[x.jqType] ? x.jqType : 'chore', title: x.jqTitle || ev.summary || '',
     subject: x.jqSubj || '', date, time, duration, repeat, days, notes, parentId: x.jqParent || '',
@@ -1109,6 +1110,7 @@ async function pushItems() {
   save('items');
 }
 /* Level Up tips + family settings live in one hidden "app data" event (dated 2020-01-01). */
+const META_TITLE = '📚 Homework Hustle app data (please don’t delete)';
 async function syncMeta() {
   const evs = await listAll({ sharedExtendedProperty: 'jqMeta=1' });
   const ev = evs.find(e => e.status !== 'cancelled');
@@ -1125,9 +1127,9 @@ async function syncMeta() {
   if (remote.people && (remote.peopleUpdated || 0) > (S.peopleUpdated || 0)) { S.people = remote.people; S.peopleUpdated = remote.peopleUpdated; }
   save('tips', 'people', 'peopleUpdated');
   const payload = JSON.stringify({ v: 1, tips: S.tips.filter(t => !t.sample), people: S.people, peopleUpdated: S.peopleUpdated });
-  if (ev && ev.description === payload) return;
+  if (ev && ev.description === payload && ev.summary === META_TITLE) return;
   const body = JSON.stringify({
-    summary: '🌴 Jungle Quest app data (please don’t delete)', description: payload,
+    summary: META_TITLE, description: payload,
     start: { date: '2020-01-01' }, end: { date: '2020-01-02' }, transparency: 'transparent',
     extendedProperties: { shared: { jqMeta: '1' } },
   });
@@ -1287,11 +1289,11 @@ const ACT = {
   sync: () => sync(true),
   sound: el => { S.sound = el.dataset.v === '1'; save('sound'); openSettings(); if (S.sound) ding(); },
   export: () => {
-    const data = JSON.stringify({ app: 'jungle-quest', v: 1, exported: nowISO(), people: S.people, items: S.items, tips: S.tips }, null, 1);
+    const data = JSON.stringify({ app: 'homework-hustle', v: 1, exported: nowISO(), people: S.people, items: S.items, tips: S.tips }, null, 1);
     try {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-      a.download = `jungle-quest-backup-${todayStr()}.json`; document.body.appendChild(a); a.click(); a.remove();
+      a.download = `homework-hustle-backup-${todayStr()}.json`; document.body.appendChild(a); a.click(); a.remove();
       toast('Backup downloaded 💾');
     } catch (e) {
       navigator.clipboard && navigator.clipboard.writeText(data).then(() => toast('Backup copied to clipboard 📋'), () => toast('Could not save backup'));
@@ -1320,7 +1322,7 @@ document.addEventListener('change', e => {
   r.onload = () => {
     try {
       const d = JSON.parse(r.result);
-      if (d.app !== 'jungle-quest') throw new Error('not a Jungle Quest backup');
+      if (d.app !== 'homework-hustle' && d.app !== 'jungle-quest') throw new Error('not a Homework Hustle backup');
       S.people = d.people || S.people; S.items = d.items || []; S.tips = d.tips || [];
       S.items.forEach(i => { i.dirty = true; });
       S.peopleUpdated = Date.now();
