@@ -291,3 +291,8 @@ code{background:#f1ead9; border-radius:6px; padding:1px 5px; font-size:.85em; wo
   background:#3aa0e8; color:#fff; box-shadow:0 4px 0 #1f78b8, 0 10px 24px rgba(0,0,0,.18); white-space:nowrap;
 }
 .update-bar[hidden]{display:none}
+
+/* ---------- collapsible Done section ---------- */
+.done-toggle{display:flex; align-items:center; justify-content:space-between; width:calc(100% - 8px); border:none;
+  background:#efe6d2; border-radius:14px; padding:10px 14px; margin-top:20px; cursor:pointer}
+.done-toggle span{font-size:.85rem; text-transform:none; letter-spacing:0}

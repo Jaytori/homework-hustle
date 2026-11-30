@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-9'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-10'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -88,6 +88,7 @@ const S = {
   badgeWho: null,
   syncState: 'off',
   diag: store.get('diag', {}),
+  showDone: store.get('showDone', false),
 };
 function save(...keys) { keys.forEach(k => store.set(k, S[k])); }
 
@@ -510,11 +511,15 @@ function viewTasks() {
 
   const sec = (title, list, dFor) => list.length ? `<div class="section-label">${title}</div>` + list.map(i => taskRow(i, dFor ? dFor(i) : i.date)).join('') : '';
   const od = oneOff.filter(i => !i.done && i.date < t && i.type !== 'lesson');
-  const todayL = [...oneOff.filter(i => i.date === t), ...rep.filter(i => occursOn(i, t))].sort(sortByTime);
-  const tom = oneOff.filter(i => i.date === addDays(t, 1));
-  const week = oneOff.filter(i => i.date > addDays(t, 1) && i.date <= addDays(t, 7)).sort((a, b) => a.date < b.date ? -1 : 1);
-  const later = oneOff.filter(i => i.date > addDays(t, 7)).sort((a, b) => a.date < b.date ? -1 : 1);
-  const doneL = oneOff.filter(i => i.done && i.date < t).sort((a, b) => (b.doneAt || '') < (a.doneAt || '') ? -1 : 1).slice(0, 10);
+  // checked-off items leave the lists above and go into the collapsible "Done" section below
+  const open = oneOff.filter(i => !i.done);
+  const todayL = [...open.filter(i => i.date === t), ...rep.filter(i => occursOn(i, t) && !isDone(i, t))].sort(sortByTime);
+  const tom = open.filter(i => i.date === addDays(t, 1));
+  const week = open.filter(i => i.date > addDays(t, 1) && i.date <= addDays(t, 7)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const later = open.filter(i => i.date > addDays(t, 7)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const doneL = [...rep.filter(i => occursOn(i, t) && isDone(i, t)).map(i => ({ i, d: t, at: '9' })),
+    ...oneOff.filter(i => i.done).map(i => ({ i, d: i.date, at: i.doneAt || i.date }))]
+    .sort((a, b) => b.at < a.at ? -1 : 1).slice(0, 15);
 
   let body = sec('⚠️ Catch up', od) + sec('🌞 Today', todayL, i => isRepeat(i) ? t : i.date) + sec('🌙 Tomorrow', tom) +
     sec('📆 This week', week) + sec('🔭 Later', later);
@@ -526,7 +531,11 @@ function viewTasks() {
         <div class="task-meta">${S.scope === 'all' ? `<span class="tag who">${p.emoji} ${esc(p.name)}</span>` : ''}<span class="tag">${repeatText(i)}</span>${i.time ? `<span class="tag">⏰ ${fmtTime(i.time)}</span>` : ''}</div></div></div>`;
     }).join('');
   }
-  body += sec('✅ Recently done', doneL);
+  if (doneL.length) {
+    body += `<button class="section-label done-toggle" data-act="toggleDoneList" aria-expanded="${S.showDone}">
+      ✅ Done (${doneL.length}) <span>${S.showDone ? '▲ Hide' : '▼ Show'}</span></button>`;
+    if (S.showDone) body += doneL.map(x => taskRow(x.i, x.d)).join('');
+  }
   h += body || `<div class="card empty"><span class="big">🦥</span>No tasks yet. Tap <b>＋</b> to add homework, a chore or a lesson.</div>`;
   return h;
 }
@@ -915,7 +924,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-9</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-10</p>`);
 }
 
 function syncCheckHtml() {
@@ -1457,6 +1466,7 @@ const ACT = {
   savePlan: () => savePlan(),
   addFromPlan: () => { readPlan(); const pre = { date: P.date, time: P.time, type: 'chore', who: P.who }; closeSheet(); openAdd(pre); },
   filter: el => { S.taskFilter = el.dataset.v; render(); },
+  toggleDoneList: () => { S.showDone = !S.showDone; save('showDone'); render(); },
   pickDay: el => { S.calDay = el.dataset.d; S.calMonth = S.calDay.slice(0, 7); render(); },
   month: el => { const [y, m] = S.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + +el.dataset.v, 1); S.calMonth = ds(d).slice(0, 7); render(); },
   lvlKid: el => { S.lvlKid = el.dataset.v; render(); },
