@@ -102,6 +102,10 @@ Put the person's emoji anywhere in an event's title, like `🐍 Science lab repo
 - Repeating events work if they repeat daily or weekly. Monthly or "until a date" events are left as plain calendar events.
 - When a task is checked off in the app, its calendar title gets a ✅.
 
+### Google Tasks
+To-dos made in Google Tasks (the check-circle items in Google Calendar) work the same way: put 🐍 or 🐒 (🐵 works too) in the title, and they show up for that child. Ticking one off in the app ticks it off in Google Tasks, and the other way around. A task tagged for both boys gets ticked off in Google once both have done it. Change the title or date in Google Tasks, not in the app.
+**One-time setup:** in Google Cloud, search for **Google Tasks API** and click **Enable** (same project as before). Then in the app, tap 🔑 or 🔄 and allow the new Tasks permission.
+
 ### Good to know
 - For safety, Google sign-in lasts about an hour. After that, the sync button shows 🔑. Tap it once to sync again.
 - The app syncs by itself every 5 minutes while it's open, and a couple of seconds after any change.

@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-6'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-7'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -830,9 +830,9 @@ function openItem(id, d) {
     <ul class="facts">${facts.join('')}</ul>${extra}
     <div class="btn-row">
       <button class="btn ${done ? '' : 'primary'}" data-act="toggle" data-id="${it.id}" data-d="${d}" data-close="1">${done ? '↩️ Not done yet' : '✅ Done!'}</button>
-      <button class="btn" data-act="edit" data-id="${it.id}">✏️ Edit</button>
-      <button class="btn danger" data-act="del" data-id="${it.id}">🗑️</button>
-    </div>`);
+      ${it.gtask ? '' : `<button class="btn" data-act="edit" data-id="${it.id}">✏️ Edit</button>
+      <button class="btn danger" data-act="del" data-id="${it.id}">🗑️</button>`}
+    </div>${it.gtask ? '<p class="help">☑️ From Google Tasks: change or delete it there. Ticking it off here ticks it off in Google too.</p>' : ''}`);
 }
 
 /* ---------- plan homework work-time ---------- */
@@ -913,7 +913,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-6</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-7</p>`);
 }
 
 /* =========================================================
@@ -922,11 +922,14 @@ function openSettings() {
    hidden "extended properties", so every device sees them.
    ========================================================= */
 const GCAL = 'https://www.googleapis.com/calendar/v3';
-const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
+const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly ' + TASKS_SCOPE;
+const GTASKS = 'https://tasks.googleapis.com/tasks/v1';
 const FOOTER = '— Added with Homework Hustle 📚';
 const OLD_FOOTERS = ['— Added with Jungle Quest 🌴'];
-let gToken = null, gTokenExp = 0, syncing = false, syncTimer = null;
-try { const t = JSON.parse(sessionStorage.getItem('jq.token') || 'null'); if (t && t.exp > Date.now()) { gToken = t.token; gTokenExp = t.exp; } } catch (e) { }
+let gToken = null, gTokenExp = 0, gTasksOK = false, syncing = false, syncTimer = null, tasksWarned = false;
+// tokens from before Google Tasks support (no scope saved) are dropped so the next sign-in asks for Tasks too
+try { const t = JSON.parse(sessionStorage.getItem('jq.token') || 'null'); if (t && t.exp > Date.now() && t.scope) { gToken = t.token; gTokenExp = t.exp; gTasksOK = t.scope.includes(TASKS_SCOPE); } } catch (e) { }
 
 const gcalReady = () => !!(S.gcal.clientId && S.gcal.calendarId);
 const calPath = () => `/calendars/${encodeURIComponent(S.gcal.calendarId)}`;
@@ -952,7 +955,8 @@ async function getToken(interactive) {
       callback: r => {
         if (r.error) return rej(new Error(r.error_description || r.error));
         gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in || 3600) * 1000;
-        try { sessionStorage.setItem('jq.token', JSON.stringify({ token: gToken, exp: gTokenExp })); } catch (e) { }
+        gTasksOK = (r.scope || '').includes(TASKS_SCOPE);
+        try { sessionStorage.setItem('jq.token', JSON.stringify({ token: gToken, exp: gTokenExp, scope: r.scope || '' })); } catch (e) { }
         res(gToken);
       },
       error_callback: e => rej(new Error((e && e.message) || 'Google sign-in was closed')),
@@ -961,7 +965,7 @@ async function getToken(interactive) {
   });
 }
 async function api(path, opts = {}) {
-  const r = await fetch(GCAL + path, { ...opts, headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' } });
+  const r = await fetch((path.startsWith('https://') ? '' : GCAL) + path, { ...opts, headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' } });
   if (r.status === 401) { gToken = null; try { sessionStorage.removeItem('jq.token'); } catch (e) { } const er = new Error('AUTH'); throw er; }
   if (opts.method === 'DELETE' && (r.status === 404 || r.status === 410)) return null;
   if (!r.ok) { const txt = await r.text(); const er = new Error(`Google said ${r.status}: ${txt.slice(0, 160)}`); er.status = r.status; throw er; }
@@ -996,10 +1000,19 @@ async function sync(interactive) {
     await pushItems();
     await syncMeta();
     await pullFamilyEvents();
+    if (gTasksOK) {
+      try { adopted += await syncGoogleTasks(); }
+      catch (e) {
+        if (e.message === 'AUTH') throw e;
+        console.warn('Google Tasks', e);
+        if (!tasksWarned) { tasksWarned = true;
+          toast(/has not been used|disabled|SERVICE_DISABLED/i.test(e.message) ? '⚠️ To bring in Google Tasks, turn on the “Google Tasks API” in Google Cloud' : '⚠️ Google Tasks: ' + esc(e.message), 7000); }
+      }
+    } else if (!tasksWarned && S.items.some(i => i.gtask)) { tasksWarned = true; toast('Tap 🔑 and allow Tasks access to sync Google Tasks', 5000); }
     S.gcal.lastSync = nowISO(); save('gcal');
     setSync('ok');
-    if (adopted) toast(`📥 Added ${adopted} task${adopted === 1 ? '' : 's'} from Google Calendar`, 4000);
-    else if (interactive) toast('Synced with Google Calendar ✅');
+    if (adopted) toast(`📥 Added ${adopted} task${adopted === 1 ? '' : 's'} from Google`, 4000);
+    else if (interactive) toast('Synced with Google ✅');
     checkRewards(S.me);
   } catch (e) {
     console.error(e);
@@ -1083,6 +1096,15 @@ function guessType(text, timed) {
   if (/🧹|chore|clean|tidy|dishes|dishwasher|laundry|garbage|trash|recycling|vacuum|feed|walk the dog|make (my |the )?bed/i.test(text)) return 'chore';
   return timed ? 'lesson' : 'homework';
 }
+const ALIASES = { james: ['🐵', '🙈', '🙉', '🙊'] }; // other monkey emojis count for James too
+const emojisFor = p => [p.emoji, ...(ALIASES[p.id] || [])].filter(Boolean);
+function peopleIn(text) {
+  return S.people.map(p => ({ p, i: Math.min(...emojisFor(p).map(e => { const k = text.indexOf(e); return k < 0 ? Infinity : k; })) }))
+    .filter(x => x.i !== Infinity).sort((a, b) => a.i - b.i);
+}
+const cleanTitle = t => (t || '').replace(PICTO_RE, '').replace(/\(due\)/i, '').replace(/\s+/g, ' ').trim().replace(/^[-–—:·|]+\s*/, '');
+const findSubject = (p, title) => (p.subjects || []).find(sj => new RegExp('\\b' + escRe(sj) + '\\b', 'i').test(title)) || '';
+const stripSubject = (title, subject) => subject ? (title.replace(new RegExp('^' + escRe(subject) + '\\s*[:\\-–]\\s*', 'i'), '') || title) : title;
 const SIMPLE_RRULE = /^RRULE:FREQ=(DAILY|WEEKLY)(;WKST=[A-Z]{2})?(;BYDAY=[A-Z,]+)?(;WKST=[A-Z]{2})?$/;
 async function adoptTaggedEvents() {
   const t = todayStr();
@@ -1093,14 +1115,13 @@ async function adoptTaggedEvents() {
     const sh = (ev.extendedProperties && ev.extendedProperties.shared) || {};
     if (sh.jqApp || sh.jqMeta) continue;
     const sum = ev.summary || '';
-    const hit = S.people.map(p => ({ p, i: p.emoji ? sum.indexOf(p.emoji) : -1 })).filter(x => x.i >= 0).sort((a, b) => a.i - b.i)[0];
+    const hit = peopleIn(sum)[0];
     if (!hit) continue;
     // repeating events the app can't represent exactly (monthly, "until", every-other-week…) are left alone
     if ((ev.recurrence || []).length && !(ev.recurrence.length === 1 && SIMPLE_RRULE.test(ev.recurrence[0]))) continue;
     const who = hit.p;
-    let title = sum.replace(PICTO_RE, '').replace(/\(due\)/i, '').replace(/\s+/g, ' ').trim().replace(/^[-–—:·|]+\s*/, '');
-    const subject = (who.subjects || []).find(sj => new RegExp('\\b' + escRe(sj) + '\\b', 'i').test(title)) || '';
-    if (subject) title = title.replace(new RegExp('^' + escRe(subject) + '\\s*[:\\-–]\\s*', 'i'), '') || title;
+    const subject = findSubject(who, cleanTitle(sum));
+    const title = stripSubject(cleanTitle(sum), subject);
     const shared = { jqApp: '1', jqId: uid(), jqWho: who.id, jqType: guessType(sum, !!ev.start.dateTime),
       jqTitle: (title || 'Task').slice(0, 900), jqSubj: subject, jqParent: '', jqDone: sum.trim().startsWith('✅') ? '1' : '0',
       jqDoneAt: '', jqDoneDates: '', jqDur: '30' };
@@ -1110,6 +1131,67 @@ async function adoptTaggedEvents() {
     } catch (e) { if (e.message === 'AUTH') throw e; console.warn('Could not import', sum, e); }
   }
   return n;
+}
+/* ---------- Google Tasks (the check-circle to-dos shown in Google Calendar) ----------
+   Tasks with a family emoji in the title become app tasks. Checking one off in the app ticks it
+   off in Google Tasks and vice versa. A task tagged for two kids is ticked off in Google once
+   both have done it. Titles and dates are edited in Google Tasks, not in the app. */
+async function syncGoogleTasks() {
+  // 1) send check-offs made in the app
+  const groups = {};
+  for (const it of S.items) if (it.gtask && !it.deleted) (groups[it.gtask.id] = groups[it.gtask.id] || []).push(it);
+  for (const [tid, its] of Object.entries(groups)) {
+    if (!its.some(i => i.dirty)) continue;
+    const allDone = its.every(i => i.done);
+    await api(`${GTASKS}/lists/${encodeURIComponent(its[0].gtask.list)}/tasks/${encodeURIComponent(tid)}`, { method: 'PATCH',
+      body: JSON.stringify(allDone ? { status: 'completed' } : { status: 'needsAction', completed: null }) });
+    its.forEach(i => { i.dirty = false; });
+  }
+  save('items');
+  // 2) bring in tasks from every task list
+  const lists = []; let lp = '';
+  do {
+    const r = await api(`${GTASKS}/users/@me/lists?maxResults=100${lp ? '&pageToken=' + encodeURIComponent(lp) : ''}`);
+    lists.push(...(r.items || [])); lp = r.nextPageToken;
+  } while (lp);
+  const seen = new Set(), t0 = todayStr();
+  let added = 0;
+  for (const L of lists) {
+    let tp = '';
+    do {
+      const q = new URLSearchParams({ showCompleted: 'true', showHidden: 'true', maxResults: '100' });
+      if (tp) q.set('pageToken', tp);
+      const r = await api(`${GTASKS}/lists/${encodeURIComponent(L.id)}/tasks?${q}`);
+      for (const t of r.items || []) {
+        if (t.deleted) continue;
+        const hits = peopleIn(t.title || '');
+        if (!hits.length) continue;
+        const done = t.status === 'completed';
+        if (done && t.completed && Date.now() - new Date(t.completed) > 60 * 864e5) continue; // skip old finished ones
+        const clean = cleanTitle(t.title);
+        for (const { p } of hits) {
+          const id = 'gt_' + t.id + (hits.length > 1 ? '_' + p.id : '');
+          seen.add(id);
+          const idx = S.items.findIndex(i => i.id === id), local = S.items[idx];
+          if (local && local.dirty) continue; // our check-off is still on its way
+          const subject = findSubject(p, clean);
+          // tasks with no due date stay on "today" until they're done
+          const date = t.due ? t.due.slice(0, 10) : (local && (local.done || local.date >= t0) ? local.date : t0);
+          // for a task shared by two kids, Google only knows "both done", so keep each kid's own tick otherwise
+          const isDoneNow = hits.length > 1 && !done && local ? local.done : done;
+          const item = { ...(local || {}), id, who: p.id, type: guessType(t.title, false), title: stripSubject(clean, subject) || 'Task',
+            subject, date, time: '', duration: 30, repeat: 'none', days: [], notes: (t.notes || '').trim(), parentId: '',
+            done: isDoneNow, doneAt: isDoneNow ? ((local && local.doneAt) || t.completed || nowISO()) : null, doneDates: [],
+            gtask: { list: L.id, id: t.id }, updatedAt: t.updated || nowISO(), dirty: false };
+          if (local) S.items[idx] = item; else { S.items.push(item); added++; }
+        }
+      }
+      tp = r.nextPageToken;
+    } while (tp);
+  }
+  S.items = S.items.filter(i => !(i.gtask && !i.dirty && !seen.has(i.id))); // deleted in Google Tasks
+  save('items');
+  return added;
 }
 async function pullItems() {
   const evs = await listAll({ sharedExtendedProperty: 'jqApp=1' });
@@ -1136,7 +1218,7 @@ async function pullItems() {
    (its own check-off, XP and calendar entry). */
 async function splitShared(ev, x) {
   const sum = ev.summary || '';
-  const others = S.people.filter(p => p.id !== x.jqWho && p.emoji && sum.includes(p.emoji) && !(x.jqTitle || '').includes(p.emoji));
+  const others = S.people.filter(p => p.id !== x.jqWho && emojisFor(p).some(e => sum.includes(e) && !(x.jqTitle || '').includes(e)));
   if (!others.length) return 0;
   for (const o of others) {
     const copy = eventToItem({ ...ev, recurrence: ev.recurrence, extendedProperties: { shared: {
@@ -1146,7 +1228,7 @@ async function splitShared(ev, x) {
     S.items.push(copy);
   }
   let rest = sum;
-  others.forEach(o => { rest = rest.split(o.emoji).join(''); });
+  others.forEach(o => emojisFor(o).forEach(e => { rest = rest.split(e).join(''); }));
   rest = rest.replace(/\s+/g, ' ').trim();
   const r = await api(`${calPath()}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ summary: rest }) });
   ev.summary = rest; if (r && r.updated) ev.updated = r.updated;
@@ -1154,7 +1236,7 @@ async function splitShared(ev, x) {
 }
 async function pushItems() {
   for (const it of [...S.items]) {
-    if (it.sample || !it.dirty) continue;
+    if (it.sample || it.gtask || !it.dirty) continue;
     try {
       if (it.deleted) {
         if (it.gcalId) await api(`${calPath()}/events/${encodeURIComponent(it.gcalId)}`, { method: 'DELETE' });
