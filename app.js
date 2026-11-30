@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-8'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-9'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -87,6 +87,7 @@ const S = {
   lvlKid: null,
   badgeWho: null,
   syncState: 'off',
+  diag: store.get('diag', {}),
 };
 function save(...keys) { keys.forEach(k => store.set(k, S[k])); }
 
@@ -903,6 +904,7 @@ function openSettings() {
     ${connected ? `<button class="btn danger" data-act="disconnect">Turn off sync on this device</button>` : ''}
   </div>
 
+  ${syncCheckHtml()}
   <div class="set-sec"><h3>🔊 Sounds</h3>
     <div class="chips"><button class="chip ${S.sound ? 'on' : ''}" data-act="sound" data-v="1">On</button><button class="chip ${!S.sound ? 'on' : ''}" data-act="sound" data-v="0">Off</button></div></div>
 
@@ -913,7 +915,27 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-8</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-9</p>`);
+}
+
+function syncCheckHtml() {
+  if (!gcalReady()) return '';
+  const D = S.diag || {}, mine = live().filter(i => i.gtask);
+  const row = (ok, txt) => `<li>${ok === true ? '✅' : ok === false ? '❌' : '⚪'} ${txt}</li>`;
+  const tasksTxt = { ok: `This phone can read Google Tasks (${D.lists || 0} list${D.lists === 1 ? '' : 's'}, ${D.found || 0} open task${D.found === 1 ? '' : 's'})`,
+    'no-permission': 'This phone can’t read Google Tasks. That’s fine for the boys’ phones, since they get tasks from your phone. On your phone, tap 🔑 and allow Tasks.',
+    error: 'Google Tasks problem: ' + esc(D.tasksErr || ''), checking: 'Checking Google Tasks…' }[D.tasks] || 'Not checked yet: tap 🔄';
+  return `<div class="set-sec"><h3>🔍 Sync check</h3><ul class="facts" style="font-size:.9rem">
+    ${row(true, 'App version ' + APP_VERSION)}
+    ${row(!!gToken, gToken ? 'Signed in to Google' : 'Not signed in right now: tap 🔑')}
+    ${row(D.at ? true : null, D.at ? 'Last sync ' + new Date(D.at).toLocaleString() : 'Hasn’t synced yet')}
+    ${row(D.tasks === 'ok' ? true : D.tasks === 'error' ? false : null, tasksTxt)}
+    ${row(mine.length ? true : null, `Shared Google Tasks on this phone: ${mine.length}`)}
+  </ul>
+  ${mine.length ? `<div class="help">${mine.slice(0, 20).map(i => `${person(i.who).emoji} ${esc(i.title)}${i.done ? ' ✓' : ''}`).join('<br>')}</div>` : ''}
+  ${D.tasks === 'ok' && D.tagged && D.tagged.length ? `<div class="help"><b>Tagged in Google Tasks:</b><br>${D.tagged.map(esc).join('<br>')}</div>` : ''}
+  ${D.tasks === 'ok' && D.untagged && D.untagged.length ? `<div class="help"><b>Not tagged (ignored):</b><br>${D.untagged.map(esc).join('<br>')}</div>` : ''}
+  </div>`;
 }
 
 /* =========================================================
@@ -1003,16 +1025,20 @@ async function sync(interactive) {
     const before = new Set(live().filter(i => i.gtask).map(i => i.id));
     await syncTasksMirror();
     adopted += live().filter(i => i.gtask && !before.has(i.id)).length;
+    S.diag.mirror = live().filter(i => i.gtask).length;
+    S.diag.tasks = gTasksOK ? 'checking' : 'no-permission';
     if (gTasksOK) {
-      try { adopted += await syncGoogleTasks(); await syncTasksMirror(); }
+      try { adopted += await syncGoogleTasks(); await syncTasksMirror(); S.diag.tasks = 'ok'; S.diag.mirror = live().filter(i => i.gtask).length; }
       catch (e) {
         if (e.message === 'AUTH') throw e;
+        S.diag.tasks = 'error'; S.diag.tasksErr = String(e.message).slice(0, 200);
         console.warn('Google Tasks', e);
         if (!tasksWarned) { tasksWarned = true;
           toast(/has not been used|disabled|SERVICE_DISABLED/i.test(e.message) ? '⚠️ To bring in Google Tasks, turn on the “Google Tasks API” in Google Cloud' : '⚠️ Google Tasks: ' + esc(e.message), 7000); }
       }
     }
     S.gcal.lastSync = nowISO(); save('gcal');
+    S.diag.at = nowISO(); save('diag');
     setSync('ok');
     if (adopted) toast(`📥 Added ${adopted} task${adopted === 1 ? '' : 's'} from Google`, 4000);
     else if (interactive) toast('Synced with Google ✅');
@@ -1179,6 +1205,7 @@ async function syncGoogleTasks() {
     lists.push(...(r.items || [])); lp = r.nextPageToken;
   } while (lp);
   const listIds = new Set(lists.map(l => l.id));
+  S.diag.lists = lists.length; S.diag.found = 0; S.diag.tagged = []; S.diag.untagged = [];
   const seen = new Set(), t0 = todayStr();
   let added = 0;
   for (const L of lists) {
@@ -1190,7 +1217,9 @@ async function syncGoogleTasks() {
       for (const t of r.items || []) {
         if (t.deleted) continue;
         const hits = peopleIn(t.title || '');
-        if (!hits.length) continue;
+        if (t.status !== 'completed') S.diag.found++;
+        if (!hits.length) { if (t.status !== 'completed' && S.diag.untagged.length < 8) S.diag.untagged.push(t.title || ''); continue; }
+        if (S.diag.tagged.length < 30) S.diag.tagged.push(`${t.title} → ${hits.map(h => h.p.name).join(' + ')}${t.status === 'completed' ? ' (done)' : ''}`);
         if (t.status === 'completed' && t.completed && Date.now() - new Date(t.completed) > 21 * 864e5) continue;
         const clean = cleanTitle(t.title);
         const ids = hits.map(({ p }) => 'gt_' + t.id + (hits.length > 1 ? '_' + p.id : ''));
