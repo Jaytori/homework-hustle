@@ -283,3 +283,11 @@ code{background:#f1ead9; border-radius:6px; padding:1px 5px; font-size:.85em; wo
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important; transition:none!important}
 }
+
+/* ---------- update banner ---------- */
+.update-bar{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + var(--safe-b)); z-index:40;
+  border:none; border-radius:999px; padding:12px 20px; font-weight:800; font-size:1rem;
+  background:#3aa0e8; color:#fff; box-shadow:0 4px 0 #1f78b8, 0 10px 24px rgba(0,0,0,.18); white-space:nowrap;
+}
+.update-bar[hidden]{display:none}

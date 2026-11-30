@@ -3,6 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
+const APP_VERSION = '2026.11.30-1'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -914,7 +915,7 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
-  <p class="help" style="text-align:center">Homework Hustle 📚 v1.1</p>`);
+  <p class="help" style="text-align:center">Homework Hustle 📚 v2026.11.30-1</p>`);
 }
 
 /* =========================================================
@@ -1299,6 +1300,7 @@ const ACT = {
       navigator.clipboard && navigator.clipboard.writeText(data).then(() => toast('Backup copied to clipboard 📋'), () => toast('Could not save backup'));
     }
   },
+  doUpdate: () => { location.replace(location.pathname + '?v=' + encodeURIComponent(checkUpdate.latest || Date.now())); },
   reset: () => askConfirm('This erases all tasks, tips and badges <b>on this device</b>. (Anything already on Google Calendar stays there.)', 'Erase', () => {
     store.clear(); try { sessionStorage.clear(); } catch (e) { } location.reload(); }),
 };
@@ -1347,9 +1349,25 @@ function start() {
   if (gToken && gcalReady()) sync(false);
   else checkRewards(S.me);
 }
-setInterval(() => { if (document.visibilityState === 'visible' && gToken && gcalReady()) sync(false); }, 5 * 60 * 1000);
+/* ---------- update check: shows a banner when a newer version is published ---------- */
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const { version } = await r.json();
+    if (version && version !== APP_VERSION) { checkUpdate.latest = version; $('#updateBar').hidden = false; }
+  } catch (e) { /* offline — try again later */ }
+}
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  checkUpdate();
+  if (gToken && gcalReady()) sync(false);
+}, 5 * 60 * 1000);
+setTimeout(checkUpdate, 3000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !S.me) return;
+  if (document.visibilityState !== 'visible') return;
+  checkUpdate();
+  if (!S.me) return;
   if (gToken && gcalReady()) sync(false); else render();
 });
 start();
