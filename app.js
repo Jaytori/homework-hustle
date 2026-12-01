@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-15'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.11.30-16'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -97,7 +97,10 @@ const kids = () => S.people.filter(p => p.kid);
 const live = () => S.items.filter(i => !i.deleted);
 const isRepeat = it => it.repeat && it.repeat !== 'none';
 const isDone = (it, d) => isRepeat(it) ? (it.doneDates || []).includes(d) : !!it.done;
-const inScope = it => S.scope === 'all' || it.who === S.me;
+const isParent = () => !person(S.me).kid;
+// the parent profile is a viewer only: it sees the kids' things and has no tasks, XP or badges of its own
+const viewKid = () => isParent() ? (kids().some(k => k.id === S.scope) ? S.scope : null) : (S.scope === 'all' ? null : S.me);
+const inScope = it => kids().some(k => k.id === it.who) && (!viewKid() || it.who === viewKid());
 const pStyle = p => `--pc:${p.color};--ps:${p.soft}`;
 const label = it => it.type === 'work' ? 'Work on: ' + it.title : it.title;
 
@@ -195,6 +198,7 @@ const earnedBadges = who => { const s = stats(who); return BADGES.filter(b => b.
 
 /* Show a party popup for any newly earned badge / level. */
 function checkRewards(who, quiet) {
+  if (!person(who).kid) return;
   const s = stats(who);
   const earned = BADGES.filter(b => b.t(s)).map(b => b.id);
   const seen = S.seenBadges[who] || [];
@@ -351,10 +355,11 @@ function renderHeader() {
   const syncIcon = { off: '', ok: '🔄', syncing: '🔄', signin: '🔑', error: '⚠️' }[S.syncState];
   $('#top').innerHTML = `
     <button class="avatar-btn" data-act="switch" style="${pStyle(p)}" aria-label="Switch person">
-      <span class="av">${p.emoji}</span>${esc(p.name)}</button>
+      <span class="av">${p.kid ? p.emoji : '👀'}</span>${p.kid ? esc(p.name) : 'Parent'}</button>
     <div class="scope" role="group" aria-label="Whose tasks">
-      <button data-act="scope" data-v="me" class="${S.scope === 'me' ? 'on' : ''}">Just me</button>
-      <button data-act="scope" data-v="all" class="${S.scope === 'all' ? 'on' : ''}">Everyone</button>
+      ${p.kid ? `<button data-act="scope" data-v="me" class="${S.scope === 'me' ? 'on' : ''}">Just me</button>
+      <button data-act="scope" data-v="all" class="${S.scope === 'all' ? 'on' : ''}">Everyone</button>`
+      : [['all', 'Both'], ...kids().map(k => [k.id, k.emoji])].map(([v, l]) => `<button data-act="scope" data-v="${v}" class="${(viewKid() || 'all') === v ? 'on' : ''}" aria-label="${v === 'all' ? 'Both kids' : esc(person(v).name)}">${l}</button>`).join('')}
     </div>
     ${syncIcon ? `<button class="icon-btn ${S.syncState === 'syncing' ? 'spin' : ''}" data-act="sync" aria-label="Sync with Google Calendar"><span>${syncIcon}</span></button>` : ''}
     <button class="icon-btn" data-act="settings" aria-label="Settings">⚙️</button>`;
@@ -366,7 +371,7 @@ function taskRow(it, d, opts = {}) {
   const done = isDone(it, d);
   const late = !isRepeat(it) && !it.done && it.date < todayStr() && (it.type === 'homework' || it.type === 'chore');
   const tags = [];
-  if (S.scope === 'all' && !opts.noWho) tags.push(`<span class="tag who">${p.emoji} ${esc(p.name)}</span>`);
+  if (!viewKid() && !opts.noWho) tags.push(`<span class="tag who">${p.emoji} ${esc(p.name)}</span>`);
   if (it.subject) tags.push(`<span class="tag">${subjEmoji(it.subject)} ${esc(it.subject)}</span>`);
   if (it.type === 'homework' && !opts.hideDue) {
     const n = diffDays(todayStr(), it.date);
@@ -407,6 +412,16 @@ function viewHome() {
   if (S.gcal.clientId && S.gcal.calendarId && S.syncState === 'signin')
     h += `<div class="banner">🔑 Sign in to sync with the family Google Calendar <button class="btn primary" data-act="sync">Sync</button></div>`;
 
+  if (isParent()) {
+    h += `<div class="family">` + kids().map(k => {
+      const s = stats(k.id);
+      const left = live().filter(i => i.who === k.id && (i.type === 'homework' || i.type === 'work') && occursOn(i, t) && !isDone(i, t)).length
+        + live().filter(i => i.who === k.id && i.type === 'homework' && !i.done && i.date < t).length;
+      return `<button class="fam ${viewKid() === k.id ? 'on' : ''}" style="${pStyle(k)}" data-act="scope" data-v="${viewKid() === k.id ? 'all' : k.id}">
+        <div class="e">${k.emoji}</div><b>${esc(k.name)}</b><div class="muted">Lvl ${s.level} · 🔥${s.streak}</div>
+        <div>${left ? `📚 ${left} homework left` : '🎉 Homework done'}</div></button>`;
+    }).join('') + `</div>`;
+  } else
   // slim header: who, level, XP
   h += `<section class="hero mini" style="${pStyle(me)}">
     <div class="hero-row"><div class="pet">${me.emoji}</div>
@@ -421,8 +436,8 @@ function viewHome() {
 
   // in "Everyone" view, rows are grouped under each person
   const rows = (list, dFor) => {
-    if (S.scope !== 'all') return list.map(i => taskRow(i, dFor(i))).join('');
-    return S.people.map(p => {
+    if (viewKid()) return list.map(i => taskRow(i, dFor(i))).join('');
+    return kids().map(p => {
       const mine = list.filter(i => i.who === p.id);
       return mine.length ? `<div class="person-head" style="${pStyle(p)}">${p.emoji} ${esc(p.name)}</div>` + mine.map(i => taskRow(i, dFor(i), { noWho: true })).join('') : '';
     }).join('');
@@ -489,7 +504,7 @@ function viewTasks() {
       const p = person(i.who);
       return `<div class="task" style="${pStyle(p)}"><span class="check" style="border-style:dashed;color:var(--pc)">🔁</span>
         <div class="task-body" data-act="open" data-id="${i.id}" data-d="${t}"><div class="task-title">${TYPES[i.type].emoji} ${esc(i.title)}</div>
-        <div class="task-meta">${S.scope === 'all' ? `<span class="tag who">${p.emoji} ${esc(p.name)}</span>` : ''}<span class="tag">${repeatText(i)}</span>${i.time ? `<span class="tag">⏰ ${fmtTime(i.time)}</span>` : ''}</div></div></div>`;
+        <div class="task-meta">${!viewKid() ? `<span class="tag who">${p.emoji} ${esc(p.name)}</span>` : ''}<span class="tag">${repeatText(i)}</span>${i.time ? `<span class="tag">⏰ ${fmtTime(i.time)}</span>` : ''}</div></div></div>`;
     }).join('');
   }
   if (doneL.length) {
@@ -596,6 +611,7 @@ function viewLevelUp() {
   const me = person(S.me);
   if (!S.lvlKid) S.lvlKid = me.kid ? me.id : kids()[0].id;
   if (S.scope === 'me' && me.kid) S.lvlKid = me.id;
+  if (isParent() && viewKid()) S.lvlKid = viewKid();
   const k = person(S.lvlKid);
   const t = todayStr();
   let h = '';
@@ -632,12 +648,13 @@ function viewLevelUp() {
 /* ---------- BADGES ---------- */
 function viewBadges() {
   const me = person(S.me);
-  if (!S.badgeWho || (S.scope === 'me')) S.badgeWho = S.me;
+  if (isParent()) S.badgeWho = viewKid() || (person(S.badgeWho).kid ? S.badgeWho : kids()[0].id);
+  else if (!S.badgeWho || S.scope === 'me' || !person(S.badgeWho).kid) S.badgeWho = S.me;
   const p = person(S.badgeWho);
   const s = stats(p.id);
   const earned = new Set(earnedBadges(p.id).map(b => b.id));
   let h = '';
-  if (S.scope === 'all') h += `<div class="chips">${S.people.map(x => `<button class="chip ${x.id === p.id ? 'on' : ''}" style="${pStyle(x)}" data-act="badgeWho" data-v="${x.id}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>`;
+  if (!viewKid()) h += `<div class="chips">${kids().map(x => `<button class="chip ${x.id === p.id ? 'on' : ''}" style="${pStyle(x)}" data-act="badgeWho" data-v="${x.id}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>`;
   h += `<section class="hero" style="${pStyle(p)}"><div class="hero-row"><div class="pet">${p.emoji}</div>
     <div><h1>${esc(p.name)}'s Trophy Case</h1><div class="lvl">Level ${s.level} · ${levelName(s.level)}</div></div></div>
     <div class="xpbar"><i style="width:${s.into}%"></i></div>
@@ -675,15 +692,17 @@ function askConfirm(msg, yesLabel, onYes) {
 function openSwitch(first) {
   openSheet(`<h2>${first ? '📚 Welcome to Homework Hustle!' : 'Who’s using the app?'}</h2>
     ${first ? '<p class="muted">Track homework, chores and lessons, earn XP and collect badges. Who are you?</p>' : ''}
-    <div class="pick">${S.people.map(p => `<button style="${pStyle(p)}" class="${p.id === S.me ? 'on' : ''}" data-act="pickMe" data-v="${p.id}">
-      <span class="e">${p.emoji}</span><span><b>${esc(p.name)}</b><small>${p.kid ? 'See my quests' : 'Parent view — see everyone'}</small></span></button>`).join('')}</div>`);
+    <div class="pick">${kids().map(p => `<button style="${pStyle(p)}" class="${p.id === S.me ? 'on' : ''}" data-act="pickMe" data-v="${p.id}">
+      <span class="e">${p.emoji}</span><span><b>${esc(p.name)}</b><small>See my quests</small></span></button>`).join('')}
+      ${S.people.filter(p => !p.kid).slice(0, 1).map(p => `<button style="--pc:#5b6b60;--ps:#eef0ee" class="${p.id === S.me ? 'on' : ''}" data-act="pickMe" data-v="${p.id}">
+      <span class="e">👀</span><span><b>Parent</b><small>See both kids’ homework, chores and badges</small></span></button>`).join('')}</div>`);
 }
 
 /* ---------- add / edit form ---------- */
 let F = null; // the item being edited
 function openAdd(prefill = {}) {
   const me = person(S.me);
-  F = { id: null, who: me.kid ? me.id : kids()[0].id, type: 'homework', title: '', subject: '', date: todayStr(), time: '',
+  F = { id: null, who: me.kid ? me.id : (viewKid() || kids()[0].id), type: 'homework', title: '', subject: '', date: todayStr(), time: '',
     duration: 30, repeat: 'none', days: [], notes: '', ...prefill };
   if (F.type === 'homework' && !prefill.date) F.date = addDays(todayStr(), 1);
   renderForm();
@@ -717,7 +736,7 @@ function renderForm() {
   openSheet(`<h2>${F.id ? '✏️ Edit' : '➕ Add'} ${TYPES[F.type].label.toLowerCase()}</h2>
   <form id="itemForm" onsubmit="return false">
     <label class="l">Who is it for?</label>
-    <div class="chips">${S.people.map(x => `<button type="button" class="chip ${F.who === x.id ? 'on' : ''}" style="${pStyle(x)}" data-act="fset" data-k="who" data-v="${x.id}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
+    <div class="chips">${kids().map(x => `<button type="button" class="chip ${F.who === x.id ? 'on' : ''}" style="${pStyle(x)}" data-act="fset" data-k="who" data-v="${x.id}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
     ${F.type === 'work' ? '' : `<label class="l">What kind?</label>
     <div class="chips">${types.map(k => `<button type="button" class="chip ${F.type === k ? 'on' : ''}" data-act="fset" data-k="type" data-v="${k}">${TYPES[k].emoji} ${TYPES[k].label}</button>`).join('')}</div>`}
     <label class="l" for="f-title">What is it?</label>
@@ -810,7 +829,7 @@ let P = null;
 function openPlan(opts = {}) {
   const me = person(S.me);
   P = { hwId: opts.hwId || null, date: opts.date || todayStr(), time: opts.time || '16:00', duration: 30,
-    who: opts.hwId ? S.items.find(i => i.id === opts.hwId).who : (me.kid ? me.id : kids()[0].id) };
+    who: opts.hwId ? S.items.find(i => i.id === opts.hwId).who : (me.kid ? me.id : (viewKid() || kids()[0].id)) };
   renderPlan();
 }
 function renderPlan() {
@@ -851,7 +870,7 @@ function openSettings() {
   const connected = g.clientId && g.calendarId;
   openSheet(`<h2>⚙️ Settings</h2>
   <div class="set-sec"><h3>👨‍👩‍👦‍👦 Family</h3>
-    ${S.people.map(p => `<div style="margin-bottom:12px">
+    ${kids().map(p => `<div style="margin-bottom:12px">
       <div class="prof-row"><input type="text" class="emo" id="pe-${p.id}" value="${p.emoji}" maxlength="4" aria-label="Emoji">
         <input type="text" id="pn-${p.id}" value="${esc(p.name)}" maxlength="24" aria-label="Name"></div>
       ${p.kid ? `<input type="text" id="ps-${p.id}" value="${esc(p.subjects.join(', '))}" aria-label="Subjects"><div class="help">Subjects, separated by commas</div>` : ''}
@@ -1100,7 +1119,7 @@ function guessType(text, timed) {
 const ALIASES = { james: ['🐵', '🙈', '🙉', '🙊'] }; // other monkey emojis count for James too
 const emojisFor = p => [p.emoji, ...(ALIASES[p.id] || [])].filter(Boolean);
 function peopleIn(text) {
-  return S.people.map(p => ({ p, i: Math.min(...emojisFor(p).map(e => { const k = text.indexOf(e); return k < 0 ? Infinity : k; })) }))
+  return kids().map(p => ({ p, i: Math.min(...emojisFor(p).map(e => { const k = text.indexOf(e); return k < 0 ? Infinity : k; })) }))
     .filter(x => x.i !== Infinity).sort((a, b) => a.i - b.i);
 }
 const cleanTitle = t => (t || '').replace(PICTO_RE, '').replace(/\(due\)/i, '').replace(/\s+/g, ' ').trim().replace(/^[-–—:·|]+\s*/, '');
@@ -1276,7 +1295,7 @@ async function pullItems() {
    (its own check-off, XP and calendar entry). */
 async function splitShared(ev, x) {
   const sum = ev.summary || '';
-  const others = S.people.filter(p => p.id !== x.jqWho && emojisFor(p).some(e => sum.includes(e) && !(x.jqTitle || '').includes(e)));
+  const others = kids().filter(p => p.id !== x.jqWho && emojisFor(p).some(e => sum.includes(e) && !(x.jqTitle || '').includes(e)));
   if (!others.length) return 0;
   for (const o of others) {
     const copy = eventToItem({ ...ev, recurrence: ev.recurrence, extendedProperties: { shared: {
@@ -1481,7 +1500,7 @@ const ACT = {
   },
   settings: () => openSettings(),
   saveFamily: () => {
-    for (const p of S.people) {
+    for (const p of kids()) {
       const e = $('#pe-' + p.id).value.trim(), n = $('#pn-' + p.id).value.trim(), s = $('#ps-' + p.id);
       if (e) p.emoji = e; if (n) p.name = n;
       if (s) { p.subjects = s.value.split(',').map(x => x.trim()).filter(Boolean); p.focus = p.focus.filter(f => p.subjects.includes(f)); }
