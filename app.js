@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-6'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-7'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -266,7 +266,7 @@ function confetti(emojis = ['🎉', '⭐']) {
     for (const p of parts) {
       p.vy += .45; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx *= .99;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
-      if (p.e) { ctx.font = `${p.s}px serif`; ctx.fillText(p.e, -p.s / 2, p.s / 2); }
+      if (p.e) { ctx.font = `${p.s}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", serif`; ctx.fillText(p.e, -p.s / 2, p.s / 2); }
       else { ctx.fillStyle = p.c; ctx.fillRect(-5, -3, 10, 6); }
       ctx.restore();
     }

@@ -140,7 +140,7 @@ The kitchen display shows the clock, the weather, a 7-day colour-coded family ca
 **3. Start it automatically, full screen, at power-on.** Open **Terminal** on the Pi and run:
 ```bash
 mkdir -p ~/.config/labwc
-echo 'sleep 5; $(command -v chromium || command -v chromium-browser) --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-popup-blocking --check-for-update-interval=31536000 "https://jaytori.github.io/homework-hustle/?display=1" &' >> ~/.config/labwc/autostart
+echo 'sleep 5; $(command -v chromium || command -v chromium-browser) --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-popup-blocking --touch-events=enabled --check-for-update-interval=31536000 "https://jaytori.github.io/homework-hustle/?display=1" &' >> ~/.config/labwc/autostart
 sudo reboot
 ```
 `--disable-popup-blocking` lets the display renew its Google sign-in by itself every hour. If it ever shows **🔑 Tap to reconnect Google**, tap it.

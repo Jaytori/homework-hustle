@@ -20,7 +20,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  font-family:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
   font-size:17px; line-height:1.4; color:var(--ink);
   background:var(--bg);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%232e9e4f' fill-opacity='0.05'%3E%3Cpath d='M20 40c18-20 40-18 50 0-18 12-36 12-50 0z'/%3E%3Cpath d='M100 120c14-18 34-16 42 0-14 10-30 10-42 0z'/%3E%3Ccircle cx='130' cy='30' r='6'/%3E%3Ccircle cx='40' cy='130' r='4'/%3E%3C/g%3E%3C/svg%3E");
@@ -28,7 +28,7 @@ body{
   padding-bottom:calc(96px + var(--safe-b));
   -webkit-tap-highlight-color:transparent;
 }
-h1,h2,h3{font-family:'Baloo 2', 'Nunito', sans-serif; line-height:1.1; margin:0}
+h1,h2,h3{font-family:'Baloo 2', 'Nunito', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; line-height:1.1; margin:0}
 h2{font-size:1.5rem}
 h3{font-size:1.2rem}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -63,7 +63,7 @@ main{max-width:760px; margin:0 auto; padding:14px 14px 20px; outline:none}
 .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; margin-bottom:14px}
 .card-title{display:flex; align-items:center; gap:8px; margin-bottom:10px}
 .card-title h3{flex:1}
-.section-label{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1rem; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:16px 4px 8px}
+.section-label{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:1rem; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:16px 4px 8px}
 .empty{text-align:center; color:var(--ink-soft); padding:18px 8px}
 .empty .big{font-size:2.4rem; display:block; margin-bottom:4px}
 
@@ -88,7 +88,7 @@ main{max-width:760px; margin:0 auto; padding:14px 14px 20px; outline:none}
 .family{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px}
 .fam{background:#fff; border-radius:18px; padding:12px; box-shadow:var(--shadow); border-top:6px solid var(--pc)}
 .fam .e{font-size:2rem}
-.fam b{font-family:'Baloo 2',sans-serif; font-size:1.15rem}
+.fam b{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:1.15rem}
 .fam .mini{height:8px; background:#eee; border-radius:9px; overflow:hidden; margin-top:6px}
 .fam .mini i{display:block; height:100%; background:var(--pc)}
 
@@ -119,8 +119,8 @@ main{max-width:760px; margin:0 auto; padding:14px 14px 20px; outline:none}
 .task.event .check{border-style:dashed; border-color:#b8c1bc; color:#6c7a72; background:#f6f6f2; font-size:1rem}
 .mini-btn{border:none; background:var(--ps); border-radius:999px; padding:5px 11px; font-weight:800; font-size:.8rem; flex:none}
 
-.person-head{display:flex; align-items:center; gap:8px; margin:12px 2px 8px; font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1.15rem}
-.person-head .count{margin-left:auto; font-family:'Nunito',sans-serif; font-size:.85rem; color:var(--ink-soft)}
+.person-head{display:flex; align-items:center; gap:8px; margin:12px 2px 8px; font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:1.15rem}
+.person-head .count{margin-left:auto; font-family:'Nunito',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:.85rem; color:var(--ink-soft)}
 
 /* ---------- chips ---------- */
 .chips{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 12px}
@@ -134,7 +134,7 @@ main{max-width:760px; margin:0 auto; padding:14px 14px 20px; outline:none}
 /* ---------- tip / level up ---------- */
 .tipcard{background:linear-gradient(135deg,#fff4cc,#ffe7a3); border-radius:var(--radius); padding:16px; margin-bottom:14px; box-shadow:var(--shadow)}
 .tipcard .lbl{font-weight:800; font-size:.85rem; text-transform:uppercase; letter-spacing:.05em; color:#8a6400}
-.tipcard .txt{font-family:'Baloo 2',sans-serif; font-size:1.3rem; margin:4px 0 10px}
+.tipcard .txt{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:1.3rem; margin:4px 0 10px}
 .subj{border-top:6px solid #c9d6cd}
 .subj.focus{border-top-color:var(--sun)}
 .subj-head{display:flex; align-items:center; gap:10px}
@@ -248,7 +248,7 @@ textarea{min-height:70px; resize:vertical}
 .pick{display:grid; gap:10px; margin-top:12px}
 .pick button{display:flex; align-items:center; gap:14px; border:3px solid var(--line); background:#fff; border-radius:20px; padding:12px; text-align:left}
 .pick button .e{font-size:2.6rem; width:64px; height:64px; display:grid; place-items:center; background:var(--ps); border-radius:18px}
-.pick button b{font-family:'Baloo 2',sans-serif; font-size:1.4rem; display:block}
+.pick button b{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:1.4rem; display:block}
 .pick button.on{border-color:var(--pc)}
 .detail-head{display:flex; gap:12px; align-items:center; margin-bottom:10px}
 .detail-head .e{font-size:2.4rem; width:62px; height:62px; display:grid; place-items:center; background:var(--ps); border-radius:18px; flex:none}
@@ -321,13 +321,13 @@ body.kiosk main{max-width:none; padding:0; height:100vh}
 .k-grid{display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:1.2vw; height:100vh; padding:1.4vw; box-sizing:border-box}
 .k-side,.k-kid{min-height:0; display:flex; flex-direction:column}
 .k-clock{padding:.2em .2em .6em}
-.k-time{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:clamp(56px,6.5vw,150px); line-height:.9; color:var(--ink); letter-spacing:-.02em}
+.k-time{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:clamp(56px,6.5vw,150px); line-height:.9; color:var(--ink); letter-spacing:-.02em}
 .k-time span{font-size:.3em; margin-left:.15em; color:var(--ink-soft)}
-.k-date{font-family:'Baloo 2',sans-serif; font-size:1.6em; font-weight:700; color:var(--leaf-dark)}
+.k-date{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:1.6em; font-weight:700; color:var(--leaf-dark)}
 .k-weather{background:#fff; border-radius:24px; padding:.8em 1em; box-shadow:var(--shadow); margin-bottom:1em}
 .k-wx-now{display:flex; align-items:center; gap:.6em}
 .k-wx-ic{font-size:3em}
-.k-wx-temp{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:2.4em; line-height:1}
+.k-wx-temp{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:2.4em; line-height:1}
 .k-wx-txt{color:var(--ink-soft); font-weight:700}
 .k-wx-days{display:flex; justify-content:space-between; margin-top:.5em; border-top:2px dashed var(--line); padding-top:.5em}
 .k-wx-day{text-align:center; font-weight:800}
@@ -335,11 +335,11 @@ body.kiosk main{max-width:none; padding:0; height:100vh}
 .k-wx-day small{color:var(--ink-soft)}
 .k-wx-empty{color:var(--ink-soft); font-weight:700}
 .k-cal{flex:1; min-height:0; overflow:auto; background:#fff; border-radius:24px; padding:.8em 1em; box-shadow:var(--shadow)}
-.k-sec{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1.1em; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:.6em 0 .35em}
+.k-sec{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:1.1em; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:.6em 0 .35em}
 .k-cal .k-sec{margin-top:0}
 .k-day{margin-bottom:.7em}
-.k-day-h{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1.2em; border-bottom:2px solid var(--line); padding-bottom:.1em; margin-bottom:.25em}
-.k-day-h small{font-family:'Nunito',sans-serif; font-weight:700; color:var(--ink-soft); font-size:.7em; margin-left:.4em}
+.k-day-h{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:800; font-size:1.2em; border-bottom:2px solid var(--line); padding-bottom:.1em; margin-bottom:.25em}
+.k-day-h small{font-family:'Nunito',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-weight:700; color:var(--ink-soft); font-size:.7em; margin-left:.4em}
 .k-day.today .k-day-h{color:var(--leaf-dark)}
 .k-ev{display:flex; gap:.7em; padding:.25em 0; font-weight:700}
 .k-ev-t{min-width:4.6em; color:var(--ink-soft)}
@@ -352,7 +352,7 @@ body.kiosk main{max-width:none; padding:0; height:100vh}
 .k-kid-h .xpbar{background:rgba(0,0,0,.08); margin:.3em 0; height:.6em}
 .k-kid-s{font-weight:800; font-size:.9em; color:var(--ink-soft)}
 .k-left{text-align:center; font-weight:800; color:var(--ink-soft); font-size:.85em}
-.k-left b{display:block; font-family:'Baloo 2',sans-serif; font-size:2.2em; line-height:1; color:var(--pc)}
+.k-left b{display:block; font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:2.2em; line-height:1; color:var(--pc)}
 .k-list{flex:1; min-height:0; overflow:auto; padding:0 1em 1em}
 .k-task{display:flex; align-items:center; gap:.8em; width:100%; text-align:left; background:#fff; border:2px solid var(--line);
   border-radius:18px; padding:.7em .8em; margin-bottom:.5em; font:inherit; color:inherit; cursor:pointer}
@@ -395,7 +395,7 @@ body.kiosk .toast{bottom:4vh}
 .k-wd{min-width:0; overflow:hidden; display:flex; flex-direction:column; gap:.25em; padding:0 .15em}
 .k-wd-h{display:flex; flex-direction:column; align-items:center; border-bottom:2px solid var(--line); padding-bottom:.2em; margin-bottom:.15em}
 .k-wd-h span{font-weight:800; color:var(--ink-soft); font-size:.85em}
-.k-wd-h b{font-family:'Baloo 2',sans-serif; font-size:1.5em; line-height:1.1}
+.k-wd-h b{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:1.5em; line-height:1.1}
 .k-wd.today .k-wd-h b{background:var(--leaf); color:#fff; border-radius:999px; min-width:1.7em; text-align:center}
 .k-wd.today{background:#f3faf4; border-radius:14px}
 .k-bar{color:#fff; font-weight:800; font-size:.72em; border-radius:6px; padding:.15em .35em; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
@@ -424,7 +424,7 @@ body.kiosk .k-grid{gap:1.1vw; padding:1.2vw}
 .k-brand{flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1em;
   background:linear-gradient(160deg,#fff1a8,#ffd3b6); border-radius:28px; padding:.4em 1em; box-shadow:0 6px 0 rgba(0,0,0,.04), 0 10px 30px rgba(120,90,160,.12);
   font-size:2.2em; transform:rotate(-2deg)}
-.k-brand b{font-family:'Baloo 2',sans-serif; font-size:.42em; line-height:1; text-align:center; color:#7a4b2a}
+.k-brand b{font-family:'Baloo 2',sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; font-size:.42em; line-height:1; text-align:center; color:#7a4b2a}
 body.kiosk .k-weather{background:linear-gradient(135deg,#dff1ff 0%,#eef7ff 55%,#f2ecff 100%); border-radius:28px;
   box-shadow:0 6px 0 rgba(0,0,0,.03), 0 10px 30px rgba(90,120,170,.12)}
 body.kiosk .k-wx-temp{color:#3b5b8c}
@@ -475,3 +475,10 @@ body.kiosk .sheet{top:50%; bottom:auto; left:50%; right:auto; transform:translat
 body.kiosk .sheet:before{display:none}
 body.kiosk .sheet .btn.primary{background:linear-gradient(90deg,#b79cff,#ff9bc4); box-shadow:0 4px 0 #9a7fe0; color:#fff}
 body.kiosk .celebrate h2{color:#4b3d7a}
+
+/* ---------- touch screens (phones, tablets, the kitchen display) ---------- */
+button, .task-body, .k-task, .day, .slot, .blk{touch-action:manipulation; -webkit-user-select:none; user-select:none}
+.k-list, .k-week, .k-wd, main{overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
+body.kiosk .k-task{min-height:3.4em}
+body.kiosk .k-check{width:2.6em; height:2.6em}
+body.kiosk .icon-btn{width:52px; height:52px; font-size:1.4rem}
