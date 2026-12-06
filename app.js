@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-7'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-8'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1082,7 +1082,13 @@ async function sync(interactive) {
   } catch (e) {
     console.error(e);
     if (e.message === 'AUTH') { setSync('signin'); if (interactive) toast('Please tap 🔑 to sign in again'); }
-    else { setSync('error'); toast('⚠️ ' + esc(e.message), 6000); }
+    else {
+      setSync('error');
+      const netHiccup = /Couldn’t reach the sync script|Failed to fetch|NetworkError/i.test(e.message) || !navigator.onLine;
+      // a dropped connection (e.g. the kitchen Pi starting before its Wi-Fi is up) just retries quietly
+      if (netHiccup) { clearTimeout(sync.retry); sync.retry = setTimeout(() => sync(false), 45000); if (interactive) toast('⚠️ ' + esc(e.message), 6000); }
+      else if (!S.display || interactive) toast('⚠️ ' + esc(e.message), 6000);
+    }
   } finally {
     syncing = false; render();
   }
@@ -1881,6 +1887,7 @@ setInterval(() => {
 setInterval(() => { if (S.display) { render(); keepSignedIn(); } }, 60000);
 setInterval(() => { if (S.display) loadWeather(); }, 30 * 60000);
 document.addEventListener('visibilitychange', () => { if (S.display && document.visibilityState === 'visible') keepAwake(); });
+window.addEventListener('online', () => { if (hasAuth() && gcalReady()) sync(false); });
 
 Object.assign(ACT, {
   toggleDisplay: () => {
