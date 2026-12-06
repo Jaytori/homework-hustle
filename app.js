@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-4'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-5'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1435,7 +1435,11 @@ function readGoogleInputs() {
   if (sm) {
     try { const d = JSON.parse(decodeURIComponent(escape(atob(sm[1])))); px.value = d.p; if (pk) pk.value = d.k; const kc = $('#g-cal'); if (kc) kc.value = d.c; } catch (e) { }
   }
-  if (px) S.gcal.proxy = px.value.trim();
+  if (px) S.gcal.proxy = px.value.trim().replace(/[.,;)\s]+$/, '');
+  if (S.gcal.proxy && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(S.gcal.proxy)) {
+    toast('⚠️ That sync link isn’t complete. Paste the full /exec address from Apps Script, or the whole setup link.', 6000);
+    S.gcal.proxy = ''; if (px) px.focus();
+  }
   if (pk) S.gcal.proxyKey = pk.value.trim();
   if (PROXY()) S.gcal.consented = true;
   const c = $('#g-client'), k = $('#g-cal');
