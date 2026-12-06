@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-2'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-4'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -11,7 +11,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad = n => String(n).padStart(2, '0');
 const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const todayStr = () => ds(new Date());
+/* The family lives in Vancouver: every "today" and every clock time uses Pacific time,
+   even on a device (like a Raspberry Pi) whose own clock is set to another zone. */
+const TZ = 'America/Vancouver';
+const zFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const zParts = d => Object.fromEntries(zFmt.formatToParts(d).filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
+const zds = d => { const p = zParts(d); return `${p.year}-${p.month}-${p.day}`; };            // Pacific date of a moment
+const zhm = d => { const p = zParts(d); return `${p.hour === '24' ? '00' : p.hour}:${p.minute}`; }; // Pacific time of a moment
+const nowMins = () => toMins(zhm(new Date()));
+const todayStr = () => zds(new Date());
 const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ds(d); };
 const dow = s => parseD(s).getDay();
@@ -140,7 +148,7 @@ function completions(who) {
     if (it.who !== who) continue;
     if (isRepeat(it)) (it.doneDates || []).forEach(d => out.push({ day: d, type: it.type, subject: it.subject }));
     else if (it.done) {
-      const day = it.doneAt ? ds(new Date(it.doneAt)) : it.date;
+      const day = it.doneAt ? zds(new Date(it.doneAt)) : it.date;
       out.push({ day, type: it.type, subject: it.subject, early: it.type === 'homework' && day < it.date });
     }
   }
@@ -571,7 +579,7 @@ function viewCalendar() {
     }
   }
   if (d === t) {
-    const nm = new Date().getHours() * 60 + new Date().getMinutes();
+    const nm = nowMins();
     if (nm >= START_H * 60 && nm < END_H * 60) tl += `<div class="now-line" style="top:${(nm - START_H * 60) / 30 * ROW}px"></div>`;
   }
 
@@ -873,7 +881,7 @@ function savePlan() {
 /* ---------- settings ---------- */
 function openSettings() {
   const g = S.gcal;
-  const connected = g.clientId && g.calendarId;
+  const connected = gcalReady();
   openSheet(`<h2>⚙️ Settings</h2>
   <div class="set-sec"><h3>👨‍👩‍👦‍👦 Family</h3>
     ${kids().map(p => `<div style="margin-bottom:12px">
@@ -884,9 +892,14 @@ function openSettings() {
     <button class="btn primary" data-act="saveFamily">Save family</button></div>
 
   <div class="set-sec"><h3>📅 Google Calendar sync</h3>
-    <p class="help">Tasks you add show up on your shared Google Calendar (in each person’s colour), and family events from that calendar show up here. Setup steps are in the README guide.</p>
+    <p class="help">Tasks show up on your shared Google Calendar, and family events and tagged Google Tasks show up here.</p>
+    <label class="l" for="g-proxy">✨ Automatic sync link <small>(from your Apps Script: no sign-in ever)</small></label>
+    <input type="text" id="g-proxy" value="${esc(g.proxy || '')}" placeholder="https://script.google.com/macros/s/…/exec  (or paste a setup link)" autocomplete="off">
+    <label class="l" for="g-key">Sync key</label>
+    <input type="password" id="g-key" value="${esc(g.proxyKey || '')}" placeholder="the key in your script" autocomplete="off">
+    <details style="margin-top:8px"><summary class="help" style="cursor:pointer">Or sign in with Google instead (asks again every hour)</summary>
     <label class="l" for="g-client">Google OAuth Client ID</label>
-    <input type="text" id="g-client" value="${esc(g.clientId)}" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off">
+    <input type="text" id="g-client" value="${esc(g.clientId)}" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off"></details>
     <label class="l" for="g-cal">Shared calendar ID</label>
     <input type="text" id="g-cal" value="${esc(g.calendarId)}" placeholder="abc123@group.calendar.google.com" autocomplete="off">
     <div id="calPick"></div>
@@ -895,6 +908,7 @@ function openSettings() {
       <button class="btn" data-act="findCals">Find my calendars</button>
     </div>
     <p class="help">${connected ? `Status: <b>${{ ok: '✅ synced', syncing: '🔄 syncing…', signin: '🔑 needs sign-in', error: '⚠️ last sync had a problem', off: 'not signed in yet' }[S.syncState]}</b>${g.lastSync ? ` · last sync ${new Date(g.lastSync).toLocaleString()}` : ''}` : 'Not set up yet.'}</p>
+    ${connected && PROXY() ? `<div class="btn-row"><button class="btn" data-act="copySetup">📋 Copy setup link for other devices</button></div><div id="setupOut"></div>` : ''}
     ${connected ? `<button class="btn danger" data-act="disconnect">Turn off sync on this device</button>` : ''}
   </div>
 
@@ -924,11 +938,11 @@ function syncCheckHtml() {
   const D = S.diag || {}, mine = live().filter(i => i.gtask);
   const row = (ok, txt) => `<li>${ok === true ? '✅' : ok === false ? '❌' : '⚪'} ${txt}</li>`;
   const tasksTxt = { ok: `This phone can read Google Tasks (${D.lists || 0} list${D.lists === 1 ? '' : 's'}, ${D.found || 0} open task${D.found === 1 ? '' : 's'})`,
-    'no-permission': 'This phone can’t read Google Tasks. That’s fine for the boys’ phones, since they get tasks from your phone. On your phone, tap 🔑 and allow Tasks.',
+    'no-permission': 'This phone can’t read Google Tasks. That’s fine for the boys’ phones, since they get tasks from another device. With automatic sync this goes away.',
     error: 'Google Tasks problem: ' + esc(D.tasksErr || ''), checking: 'Checking Google Tasks…' }[D.tasks] || 'Not checked yet: tap 🔄';
   return `<div class="set-sec"><h3>🔍 Sync check</h3><ul class="facts" style="font-size:.9rem">
     ${row(true, 'App version ' + APP_VERSION)}
-    ${row(!!gToken, gToken ? 'Signed in to Google' : 'Not signed in right now: tap 🔑')}
+    ${row(hasAuth(), PROXY() ? 'Automatic sync is on (no sign-in needed)' : gToken ? 'Signed in to Google' : 'Not signed in right now: tap 🔑')}
     ${row(D.at ? true : null, D.at ? 'Last sync ' + new Date(D.at).toLocaleString() : 'Hasn’t synced yet')}
     ${row(D.tasks === 'ok' ? true : D.tasks === 'error' ? false : null, tasksTxt)}
     ${row(mine.length ? true : null, `Shared Google Tasks on this phone: ${mine.length}`)}
@@ -954,7 +968,11 @@ let gToken = null, gTokenExp = 0, gTasksOK = false, syncing = false, syncTimer =
 // tokens from before Google Tasks support (no scope saved) are dropped so the next sign-in asks for Tasks too
 try { const t = JSON.parse(sessionStorage.getItem('jq.token') || 'null'); if (t && t.exp > Date.now() && t.scope) { gToken = t.token; gTokenExp = t.exp; gTasksOK = t.scope.includes(TASKS_SCOPE); } } catch (e) { }
 
-const gcalReady = () => !!(S.gcal.clientId && S.gcal.calendarId);
+/* Automatic sync: a small Google Apps Script running in the parent's Google account forwards the
+   app's Calendar/Tasks requests, so no device ever has to sign in (Google sign-ins in a browser last 1 hour). */
+const PROXY = () => !!(S.gcal.proxy && S.gcal.proxyKey);
+const gcalReady = () => !!((S.gcal.clientId || PROXY()) && S.gcal.calendarId);
+const hasAuth = () => PROXY() || !!gToken;
 const calPath = () => `/calendars/${encodeURIComponent(S.gcal.calendarId)}`;
 function setSync(st) { S.syncState = st; if (S.me) renderHeader(); }
 
@@ -969,6 +987,7 @@ function loadGIS() {
   });
 }
 async function getToken(interactive) {
+  if (PROXY()) { gTasksOK = true; return 'proxy'; }
   if (gToken && Date.now() < gTokenExp - 60000) return gToken;
   if (!interactive) return null;
   await loadGIS();
@@ -988,6 +1007,18 @@ async function getToken(interactive) {
   });
 }
 async function api(path, opts = {}) {
+  if (PROXY()) {
+    const url = (path.startsWith('https://') ? '' : GCAL) + path;
+    let o;
+    try {
+      const r = await fetch(S.gcal.proxy, { method: 'POST', body: JSON.stringify({ key: S.gcal.proxyKey, method: opts.method || 'GET', url, body: opts.body || null }) });
+      o = await r.json();
+    } catch (e) { throw new Error('Couldn’t reach the sync script. Check the internet connection, or the sync link in ⚙️'); }
+    if (o.status === 403 && o.body === 'wrong key') throw new Error('The sync key doesn’t match the script. Check ⚙️ → Automatic sync');
+    if (opts.method === 'DELETE' && (o.status === 404 || o.status === 410)) return null;
+    if (o.status >= 400) { const er = new Error(`Google said ${o.status}: ${String(o.body).slice(0, 160)}`); er.status = o.status; throw er; }
+    return o.body ? JSON.parse(o.body) : null;
+  }
   const r = await fetch((path.startsWith('https://') ? '' : GCAL) + path, { ...opts, headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' } });
   if (r.status === 401) { gToken = null; try { sessionStorage.removeItem('jq.token'); } catch (e) { } const er = new Error('AUTH'); throw er; }
   if (opts.method === 'DELETE' && (r.status === 404 || r.status === 410)) return null;
@@ -1006,7 +1037,7 @@ async function listAll(params) {
 }
 
 function scheduleSync() {
-  if (!gcalReady() || !gToken) return;
+  if (!gcalReady() || !hasAuth()) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => sync(false), 2500);
 }
@@ -1058,7 +1089,7 @@ async function sync(interactive) {
 const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 function itemToEvent(it) {
   const p = person(it.who);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tz = TZ;
   const doneMark = !isRepeat(it) && it.done ? '✅ ' : '';
   const subj = it.subject && !it.title.toLowerCase().startsWith(it.subject.toLowerCase()) ? it.subject + ': ' : '';
   const label = it.type === 'work' ? `Work on ${subj}${it.title}` : `${subj}${it.title}${it.type === 'homework' && !/\bdue\b/i.test(it.title) ? ' (due)' : ''}`;
@@ -1095,7 +1126,7 @@ function eventToItem(ev) {
   if (ev.start.date) date = ev.start.date;
   else {
     const s = new Date(ev.start.dateTime), e = new Date(ev.end.dateTime);
-    date = ds(s); time = hhmm(s); duration = Math.max(5, Math.round((e - s) / 60000));
+    date = zds(s); time = zhm(s); duration = Math.max(5, Math.round((e - s) / 60000));
   }
   let repeat = 'none', days = [];
   const rr = (ev.recurrence || []).find(r => r.startsWith('RRULE:'));
@@ -1382,14 +1413,14 @@ async function pullFamilyEvents() {
     (e.extendedProperties.shared.jqApp || e.extendedProperties.shared.jqMeta || e.extendedProperties.shared.jqTasks))).map(e => {
     if (e.start.date) return { id: e.id, title: e.summary || '(busy)', date: e.start.date, endDate: addDays(e.end.date, -1), time: '', duration: 0, location: e.location || '', link: e.htmlLink || '', color: e.colorId || '' };
     const s = new Date(e.start.dateTime), en = new Date(e.end.dateTime);
-    return { id: e.id, title: e.summary || '(busy)', date: ds(s), endDate: ds(s), time: hhmm(s), duration: Math.round((en - s) / 60000), location: e.location || '', link: e.htmlLink || '', color: e.colorId || '' };
+    return { id: e.id, title: e.summary || '(busy)', date: zds(s), endDate: zds(s), time: zhm(s), duration: Math.round((en - s) / 60000), location: e.location || '', link: e.htmlLink || '', color: e.colorId || '' };
   });
   save('events');
   try { const c = await api(`/users/me/calendarList/${encodeURIComponent(S.gcal.calendarId)}`); if (c && c.backgroundColor) { S.gcal.calColor = c.backgroundColor; save('gcal'); } } catch (e) { }
 }
 async function findCalendars() {
   readGoogleInputs();
-  if (!S.gcal.clientId) { toast('Paste your Client ID first'); return; }
+  if (!S.gcal.clientId && !PROXY()) { toast('Paste your sync link and key first'); return; }
   try {
     await getToken(true);
     const r = await api('/users/me/calendarList?minAccessRole=writer');
@@ -1398,6 +1429,15 @@ async function findCalendars() {
   } catch (e) { toast('⚠️ ' + esc(e.message), 6000); }
 }
 function readGoogleInputs() {
+  const px = $('#g-proxy'), pk = $('#g-key');
+  // the whole setup link can be pasted into the "sync link" box (handy in iPhone home-screen apps)
+  const sm = px && px.value.match(/#setup=([A-Za-z0-9+/]+)/);
+  if (sm) {
+    try { const d = JSON.parse(decodeURIComponent(escape(atob(sm[1])))); px.value = d.p; if (pk) pk.value = d.k; const kc = $('#g-cal'); if (kc) kc.value = d.c; } catch (e) { }
+  }
+  if (px) S.gcal.proxy = px.value.trim();
+  if (pk) S.gcal.proxyKey = pk.value.trim();
+  if (PROXY()) S.gcal.consented = true;
   const c = $('#g-client'), k = $('#g-cal');
   if (c) S.gcal.clientId = c.value.trim();
   if (k) S.gcal.calendarId = k.value.trim();
@@ -1521,12 +1561,18 @@ const ACT = {
     }
     S.peopleUpdated = Date.now(); save('people', 'peopleUpdated'); render(); scheduleSync(); toast('Family saved ✅');
   },
+  copySetup: () => {
+    const link = setupLink();
+    const out = $('#setupOut');
+    if (out) out.innerHTML = `<p class="help">Open this link on each phone or iPad (send it by text or email). It sets up sync in one tap. Keep it private, since it gives access to your calendar.</p><textarea readonly style="font-size:.75rem;min-height:90px" onclick="this.select()">${esc(link)}</textarea>`;
+    try { navigator.clipboard.writeText(link).then(() => toast('📋 Setup link copied'), () => { }); } catch (e) { }
+  },
   saveGoogle: () => { readGoogleInputs(); if (!gcalReady()) { toast('Fill in both boxes first'); return; } closeSheet(); sync(true); },
   findCals: () => findCalendars(),
   disconnect: () => askConfirm('Stop syncing on this device? Your tasks stay here and on Google Calendar.', 'Turn off', () => {
     if (gToken && window.google && google.accounts) try { google.accounts.oauth2.revoke(gToken, () => { }); } catch (e) { }
     gToken = null; try { sessionStorage.removeItem('jq.token'); } catch (e) { }
-    S.gcal = { clientId: S.gcal.clientId, calendarId: '', lastSync: null, consented: false }; save('gcal'); setSync('off'); render();
+    S.gcal = { clientId: S.gcal.clientId, calendarId: '', lastSync: null, consented: false, proxy: '', proxyKey: '' }; save('gcal'); setSync('off'); render();
   }),
   sync: () => sync(true),
   export: () => {
@@ -1601,7 +1647,24 @@ document.addEventListener('change', e => {
 /* =========================================================
    START
    ========================================================= */
+function setupLink() {
+  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ p: S.gcal.proxy, k: S.gcal.proxyKey, c: S.gcal.calendarId }))));
+  return location.origin + location.pathname + '#setup=' + data.replace(/=+$/, '');
+}
+function readSetupLink() {
+  const m = location.hash.match(/^#setup=(.+)$/);
+  if (!m) return;
+  try {
+    const d = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+    if (d.p && d.k && d.c) {
+      Object.assign(S.gcal, { proxy: d.p, proxyKey: d.k, calendarId: d.c, consented: true }); save('gcal');
+      setTimeout(() => toast('✨ Automatic sync is set up on this device', 4000), 800);
+    }
+  } catch (e) { }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+}
 function start() {
+  readSetupLink();
   try {
     const q = new URLSearchParams(location.search);
     if (q.get('display') === '1') { S.display = true; save('display'); }
@@ -1613,13 +1676,13 @@ function start() {
   S.people = S.people.map(p => ({ ...(DEFAULT_PEOPLE.find(d => d.id === p.id) || {}), ...p, subjects: p.subjects || [], focus: p.focus || [] }));
   if (gcalReady()) {
     loadGIS().catch(() => { });
-    setSync(gToken ? 'ok' : 'signin');
+    setSync(hasAuth() ? 'ok' : 'signin');
   }
   if (gcalReady()) setTimeout(seedPlans, 20000); else seedPlans();
   migrateLessons();
   render();
   if (!S.me) { openSwitch(true); return; }
-  if (gToken && gcalReady()) sync(false);
+  if (hasAuth() && gcalReady()) sync(false);
   else checkRewards(S.me);
 }
 /* ---------- built-in plans: added once on every device (phones too) ----------
@@ -1658,13 +1721,13 @@ async function checkUpdate() {
   } catch (e) { /* offline — try again later */ }
 }
 setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 60 * 1000);
-setInterval(() => { if (document.visibilityState === 'visible' && gToken && gcalReady()) sync(false); }, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible' && hasAuth() && gcalReady()) sync(false); }, 5 * 60 * 1000);
 setTimeout(checkUpdate, 3000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   checkUpdate();
   if (!S.me) return;
-  if (gToken && gcalReady()) sync(false); else render();
+  if (hasAuth() && gcalReady()) sync(false); else render();
 });
 /* =========================================================
    KITCHEN DISPLAY (wall touch screen, replaces Dakboard)
@@ -1675,7 +1738,7 @@ const WX = c => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['🌤️', 'Partly clo
 
 function clockHtml() {
   const n = new Date();
-  return `<div class="k-time">${n.getHours()}:${pad(n.getMinutes())}</div><div class="k-date">${n.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>`;
+  return `<div class="k-time">${+zhm(n).slice(0, 2)}:${zhm(n).slice(3)}</div><div class="k-date">${n.toLocaleDateString(undefined, { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' })}</div>`;
 }
 
 function weatherHtml() {
@@ -1705,7 +1768,7 @@ async function loadWeather() {
 const GCOLORS = { 1: '#7986cb', 2: '#33b679', 3: '#8e24aa', 4: '#e67c73', 5: '#f6bf26', 6: '#f4511e', 7: '#039be5', 8: '#616161', 9: '#3f51b5', 10: '#0b8043', 11: '#d50000' };
 const evColor = e => GCOLORS[e.color] || S.gcal.calColor || '#039be5';
 function weekHtml() {
-  const t = todayStr(), nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  const t = todayStr(), nowM = nowMins();
   let h = '';
   for (let n = 0; n < 7; n++) {
     const d = addDays(t, n), pd = parseD(d);
@@ -1781,7 +1844,7 @@ async function keepAwake() {
 async function keepSignedIn() {
   // Google sign-ins last about an hour. On the kiosk (Chromium started with --disable-popup-blocking)
   // a new one is fetched quietly a few minutes before the old one runs out.
-  if (!S.display || !gcalReady() || !S.gcal.consented) return;
+  if (!S.display || !gcalReady() || !S.gcal.consented || PROXY()) return;
   if (gToken && Date.now() < gTokenExp - 5 * 60000) return;
   if (Date.now() - lastSilentAuth < 10 * 60000) return;
   lastSilentAuth = Date.now();

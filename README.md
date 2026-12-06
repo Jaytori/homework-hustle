@@ -150,3 +150,23 @@ sudo reboot
 - Updates install themselves on the display, with no banner to tap.
 - Tapping a task ticks it off for that boy, with confetti. Badge pop-ups close by themselves after 8 seconds.
 - To leave the display: tap ⚙️ in the corner → **Turn off kitchen display**. To quit kiosk mode on the Pi, plug in a keyboard and press **Alt+F4**.
+
+---
+
+## ✨ Automatic sync (no more "sign in" prompts)
+
+A browser can only stay signed in to Google for about an hour. To sync with no sign-in at all, a small free **Google Apps Script** runs in the parent's Google account and passes the app's Calendar and Tasks requests through. Its code is in [`apps-script/`](apps-script/). It only allows Google Calendar and Google Tasks addresses, and only with your secret key.
+
+**One-time setup (about 10 minutes, on a computer, signed in as j4nguyen19):**
+1. Go to **script.google.com**, click **New project**, and name it *Homework Hustle sync*.
+2. In **Code.gs**, delete everything and paste the `Code.gs` Claude sent you, which has your personal key filled in. Don't use the copy here, which has a placeholder key.
+3. Click **⚙️ Project Settings**, tick **Show "appsscript.json" manifest file**, go back to the **Editor**, open `appsscript.json`, and replace it with [`apps-script/appsscript.json`](apps-script/appsscript.json). Then click 💾 **Save**.
+4. In the toolbar, choose the function **authorize** and click **▶ Run**. Then go to **Review permissions** → your account → **Advanced** → **Go to Homework Hustle sync** → **Allow**.
+5. Click **Deploy → New deployment**, then **⚙️ Select type → Web app**. Set **Execute as: Me** and **Who has access: Anyone**, click **Deploy**, and copy the **Web app URL**.
+6. In Homework Hustle: tap ⚙️ → **Automatic sync link** and paste the URL. Under **Sync key**, paste your key. Then tap **Find my calendars** → **J4** → **Save & sync**.
+7. Tap **📋 Copy setup link for other devices** and text it to each phone or iPad:
+   - **Android / the Pi:** open the link. Done.
+   - **iPhone / iPad home-screen app:** copy the link, open the app from its icon, tap ⚙️, paste the whole link into **Automatic sync link**, and tap **Save & sync**.
+
+Keep the key and the setup link private. They give access to your calendar and tasks. To cut off access, change the key in the script and re-deploy.
+If you edit the script later: **Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (the URL stays the same).
