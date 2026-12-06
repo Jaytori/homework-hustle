@@ -123,3 +123,30 @@ To-dos made in Google Tasks (the check-circle items in Google Calendar) work the
 
 ## Privacy
 Nothing is sent anywhere except your own Google Calendar, using your own sign-in. There are no ads, no tracking and no outside servers.
+
+---
+
+## Kitchen display (Raspberry Pi touch screen, replaces Dakboard)
+
+The kitchen display shows the clock, the weather, a 7-day colour-coded family calendar and a big tick-off column for each boy.
+
+**1. On the Pi, set the app up once (in the normal Chromium browser):**
+- Go to `https://jaytori.github.io/homework-hustle/?display=1`
+- Tap ⚙️ (bottom-right corner) → **Weather city** → type your city → **Save**
+- Same screen → **Google Calendar sync** → paste the Client ID → **Find my calendars** → sign in as **j4nguyen19** → tick **Select all** → choose **J4** → **Save & sync**
+
+**2. Stop the screen going to sleep:** Raspberry Pi menu → **Preferences → Control Centre** (or *Raspberry Pi Configuration*) → **Display** → turn **Screen Blanking** off.
+
+**3. Start it automatically, full screen, at power-on.** Open **Terminal** on the Pi and run:
+```bash
+mkdir -p ~/.config/labwc
+echo 'sleep 5; $(command -v chromium || command -v chromium-browser) --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-popup-blocking --check-for-update-interval=31536000 "https://jaytori.github.io/homework-hustle/?display=1" &' >> ~/.config/labwc/autostart
+sudo reboot
+```
+`--disable-popup-blocking` lets the display renew its Google sign-in by itself every hour. If it ever shows **🔑 Tap to reconnect Google**, tap it.
+*(Older Pi set-ups that use Wayfire or X instead of labwc: ask Claude for the matching steps.)*
+
+**Good to know**
+- Updates install themselves on the display, with no banner to tap.
+- Tapping a task ticks it off for that boy, with confetti. Badge pop-ups close by themselves after 8 seconds.
+- To leave the display: tap ⚙️ in the corner → **Turn off kitchen display**. To quit kiosk mode on the Pi, plug in a keyboard and press **Alt+F4**.

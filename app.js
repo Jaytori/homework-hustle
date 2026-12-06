@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.11.30-16'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-1'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -89,6 +89,8 @@ const S = {
   diag: store.get('diag', {}),
   showDone: store.get('showDone', false),
   homeMode: 'hw',
+  display: store.get('display', false),
+  weather: store.get('weather', null),
 };
 function save(...keys) { keys.forEach(k => store.set(k, S[k])); }
 
@@ -219,6 +221,7 @@ function checkRewards(who, quiet) {
         <p><b>${esc(p.name)}</b> earned <b>${esc(b.n)}</b><br><small>${esc(b.d)}</small></p>
         ${fresh.length > 1 ? `<p>Plus: ${fresh.slice(0, -1).map(id => BADGES.find(x => x.id === id)).map(x => x.e + ' ' + esc(x.n)).join(', ')}</p>` : ''}
         <button class="btn primary big" data-act="closeSheet">Woo-hoo! 🎉</button></div>`);
+      if (S.display) setTimeout(closeSheet, 8000);
     }, 450);
   } else if (s.level > lvlBefore) {
     setTimeout(() => {
@@ -228,6 +231,7 @@ function checkRewards(who, quiet) {
         <h2>Level ${s.level}!</h2>
         <p><b>${esc(p.name)}</b> is now a <b>${levelName(s.level)}</b></p>
         <button class="btn primary big" data-act="closeSheet">Let's go! 🚀</button></div>`);
+      if (S.display) setTimeout(closeSheet, 8000);
     }, 450);
   }
 }
@@ -340,6 +344,8 @@ function render() {
       <button class="btn primary big" data-act="switch">Pick your animal</button></div>`;
     return;
   }
+  document.body.classList.toggle('kiosk', !!S.display);
+  if (S.display) { $('#top').innerHTML = ''; $('#view').innerHTML = viewDisplay(); return; }
   const p = person(S.me);
   document.body.style.setProperty('--pc', p.color);
   document.body.style.setProperty('--ps', p.soft);
@@ -903,6 +909,13 @@ function openSettings() {
     ${S.items.some(i => i.sample) || S.tips.some(t => t.sample) ? `<div class="btn-row"><button class="btn" data-act="clearSamples">🧽 Remove the sample tasks</button></div>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="reset">Erase everything on this device</button></div>
   </div>
+  <div class="set-sec"><h3>🖥️ Kitchen display</h3>
+    <p class="help">Turns this screen into a wall display: clock, weather, the family calendar and both kids' checklists. Made for the kitchen touch screen.</p>
+    <label class="l" for="w-city">Weather city</label>
+    <div class="add-row" style="margin-top:0"><input type="text" id="w-city" value="${esc(S.weather && S.weather.name || '')}" placeholder="e.g. New Westminster">
+      <button class="btn" data-act="saveCity">Save</button></div>
+    <div class="btn-row"><button class="btn ${S.display ? 'danger' : 'primary'}" data-act="toggleDisplay">${S.display ? 'Turn off kitchen display' : 'Turn on kitchen display'}</button></div>
+  </div>
   <p class="help" style="text-align:center">Homework Hustle 📚 v${APP_VERSION}</p>`);
 }
 
@@ -1367,11 +1380,12 @@ async function pullFamilyEvents() {
     timeMin: parseD(addDays(t, -35)).toISOString(), timeMax: parseD(addDays(t, 120)).toISOString() });
   S.events = evs.filter(e => e.status !== 'cancelled' && !(e.extendedProperties && e.extendedProperties.shared &&
     (e.extendedProperties.shared.jqApp || e.extendedProperties.shared.jqMeta || e.extendedProperties.shared.jqTasks))).map(e => {
-    if (e.start.date) return { id: e.id, title: e.summary || '(busy)', date: e.start.date, endDate: addDays(e.end.date, -1), time: '', duration: 0, location: e.location || '', link: e.htmlLink || '' };
+    if (e.start.date) return { id: e.id, title: e.summary || '(busy)', date: e.start.date, endDate: addDays(e.end.date, -1), time: '', duration: 0, location: e.location || '', link: e.htmlLink || '', color: e.colorId || '' };
     const s = new Date(e.start.dateTime), en = new Date(e.end.dateTime);
-    return { id: e.id, title: e.summary || '(busy)', date: ds(s), endDate: ds(s), time: hhmm(s), duration: Math.round((en - s) / 60000), location: e.location || '', link: e.htmlLink || '' };
+    return { id: e.id, title: e.summary || '(busy)', date: ds(s), endDate: ds(s), time: hhmm(s), duration: Math.round((en - s) / 60000), location: e.location || '', link: e.htmlLink || '', color: e.colorId || '' };
   });
   save('events');
+  try { const c = await api(`/users/me/calendarList/${encodeURIComponent(S.gcal.calendarId)}`); if (c && c.backgroundColor) { S.gcal.calColor = c.backgroundColor; save('gcal'); } } catch (e) { }
 }
 async function findCalendars() {
   readGoogleInputs();
@@ -1588,6 +1602,13 @@ document.addEventListener('change', e => {
    START
    ========================================================= */
 function start() {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('display') === '1') { S.display = true; save('display'); }
+    if (q.get('display') === '0') { S.display = false; save('display'); }
+  } catch (e) { }
+  if (S.display && !S.me) { S.me = (S.people.find(p => !p.kid) || S.people[0]).id; save('me'); }
+  if (S.display) displayBoot();
   // make sure older saved family data has every field
   S.people = S.people.map(p => ({ ...(DEFAULT_PEOPLE.find(d => d.id === p.id) || {}), ...p, subjects: p.subjects || [], focus: p.focus || [] }));
   if (gcalReady()) {
@@ -1633,7 +1654,7 @@ async function checkUpdate() {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
     const { version } = await r.json();
-    if (version && version !== APP_VERSION) { checkUpdate.latest = version; $('#updateBar').hidden = false; }
+    if (version && version !== APP_VERSION) { checkUpdate.latest = version; if (S.display) ACT.doUpdate(); else $('#updateBar').hidden = false; }
   } catch (e) { /* offline — try again later */ }
 }
 setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 60 * 1000);
@@ -1645,4 +1666,159 @@ document.addEventListener('visibilitychange', () => {
   if (!S.me) return;
   if (gToken && gcalReady()) sync(false); else render();
 });
+/* =========================================================
+   KITCHEN DISPLAY (wall touch screen, replaces Dakboard)
+   Open with ?display=1 or Settings → Kitchen display.
+   ========================================================= */
+const WX = c => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['🌤️', 'Partly cloudy'] : c === 3 ? ['☁️', 'Cloudy'] : c <= 48 ? ['🌫️', 'Fog']
+  : c <= 57 ? ['🌦️', 'Drizzle'] : c <= 67 ? ['🌧️', 'Rain'] : c <= 77 ? ['🌨️', 'Snow'] : c <= 82 ? ['🌧️', 'Showers'] : c <= 86 ? ['🌨️', 'Snow showers'] : ['⛈️', 'Thunderstorms'];
+
+function clockHtml() {
+  const n = new Date();
+  return `<div class="k-time">${n.getHours()}:${pad(n.getMinutes())}</div><div class="k-date">${n.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>`;
+}
+
+function weatherHtml() {
+  const w = S.weather;
+  if (!w || !w.lat) return `<div class="k-wx-empty">⚙️ Add your city in Settings to show the weather</div>`;
+  if (!w.data || !w.data.daily || !w.data.daily.precipitation_probability_max) { if (!loadWeather.busy) loadWeather(); return `<div class="k-wx-empty">Loading weather…</div>`; }
+  const d = w.data, [ic, txt] = WX(d.current.weather_code);
+  const days = d.daily.time.slice(0, 5).map((day, k) => `<div class="k-wx-day"><b>${k ? DAY_SHORT[parseD(day).getDay()] : 'Today'}</b>
+    <span class="k-wx-dic">${WX(d.daily.weather_code[k])[0]}</span><small>💧 ${d.daily.precipitation_probability_max[k] ?? 0}%</small>
+    <div>${Math.round(d.daily.temperature_2m_max[k])}° <small>${Math.round(d.daily.temperature_2m_min[k])}°</small></div></div>`).join('');
+  return `<div class="k-wx-now"><div class="k-wx-temp">${Math.round(d.current.temperature_2m)}°</div><div><div class="k-wx-ic">${ic}</div><div class="k-wx-txt">${txt}</div></div></div>
+    <div class="k-wx-days">${days}</div>`;
+}
+
+async function loadWeather() {
+  const w = S.weather;
+  if (!w || !w.lat) return;
+  loadWeather.busy = true;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`);
+    if (!r.ok) return;
+    w.data = await r.json(); w.at = Date.now(); save('weather');
+    const el = $('#kWeather'); if (el) el.innerHTML = weatherHtml();
+  } catch (e) { /* offline: keep last forecast */ }
+  loadWeather.busy = false;
+}
+const GCOLORS = { 1: '#7986cb', 2: '#33b679', 3: '#8e24aa', 4: '#e67c73', 5: '#f6bf26', 6: '#f4511e', 7: '#039be5', 8: '#616161', 9: '#3f51b5', 10: '#0b8043', 11: '#d50000' };
+const evColor = e => GCOLORS[e.color] || S.gcal.calColor || '#039be5';
+function weekHtml() {
+  const t = todayStr(), nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  let h = '';
+  for (let n = 0; n < 7; n++) {
+    const d = addDays(t, n), pd = parseD(d);
+    const evs = eventsOn(d);
+    const allDay = evs.filter(e => !e.time);
+    // timed things: family events plus the kids' timed lessons/chores (those live in the app, not as plain events)
+    const timed = [...evs.filter(e => e.time).map(e => ({ time: e.time, end: toMins(e.time) + (e.duration || 30), title: e.title, color: evColor(e) })),
+      ...live().filter(i => kids().some(k => k.id === i.who) && i.time && occursOn(i, d))
+        .map(i => ({ time: i.time, end: toMins(i.time) + (+i.duration || 30), title: `${person(i.who).emoji} ${label(i)}`, color: person(i.who).color, done: isDone(i, d) }))]
+      .sort((a, b) => a.time < b.time ? -1 : 1);
+    h += `<div class="k-wd ${n === 0 ? 'today' : ''}">
+      <div class="k-wd-h"><span>${DAY_SHORT[pd.getDay()]}</span><b>${pd.getDate()}</b></div>
+      ${allDay.map(e => `<div class="k-bar" style="background:${evColor(e)}">${esc(e.title)}</div>`).join('')}
+      ${timed.map(e => `<div class="k-wev ${(n === 0 && e.end < nowM) || e.done ? 'past' : ''}" style="--ec:${e.color}"><b>${fmtTime(e.time)}</b> ${esc(e.title)}</div>`).join('')}
+    </div>`;
+  }
+  return h;
+}
+
+function kRow(it, d) {
+  const done = isDone(it, d);
+  const late = !isRepeat(it) && !it.done && it.date < todayStr();
+  const meta = [it.subject ? `${subjEmoji(it.subject)} ${esc(it.subject)}` : '', it.time ? `⏰ ${fmtTime(it.time)}` : '',
+    late ? `<b class="warn">was due ${fmtDay(it.date)}</b>` : ''].filter(Boolean).join(' · ');
+  return `<button class="k-task ${done ? 'done' : ''} ${late ? 'late' : ''}" data-act="toggle" data-id="${it.id}" data-d="${d}">
+    <span class="k-check">${done ? '✓' : ''}</span><span class="k-tt">${TYPES[it.type].emoji} ${esc(label(it))}${meta ? `<small>${meta}</small>` : ''}</span></button>`;
+}
+function kidColumn(k) {
+  const t = todayStr(), s = stats(k.id);
+  const isHw = i => i.type === 'homework' || i.type === 'work';
+  const mine = live().filter(i => i.who === k.id);
+  const order = (a, b) => (isDone(a, t) - isDone(b, t)) || sortByTime(a, b);
+  const late = mine.filter(i => !isRepeat(i) && !i.done && (i.type === 'homework' || i.type === 'chore') && i.date < t);
+  const today = mine.filter(i => occursOn(i, t));
+  const hw = [...late.filter(isHw), ...today.filter(isHw).sort(order)];
+  const after = [...late.filter(i => !isHw(i)), ...today.filter(i => !isHw(i)).sort(order)];
+  const tom = mine.filter(i => i.type === 'homework' && !i.done && i.date === addDays(t, 1));
+  const left = [...hw, ...after].filter(i => !isDone(i, isRepeat(i) ? t : i.date)).length;
+  const rows = list => list.map(i => kRow(i, isRepeat(i) ? t : i.date)).join('');
+  return `<section class="k-kid" style="${pStyle(k)}">
+    <header class="k-kid-h"><span class="k-pet">${k.emoji}</span><div style="flex:1"><h2>${esc(k.name)}</h2>
+      <div class="xpbar"><i style="width:${s.into}%"></i></div>
+      <div class="k-kid-s">Lvl ${s.level} · ⭐ ${s.xp} XP · 🔥 ${s.streak}</div></div>
+      <div class="k-left">${left ? `<b>${left}</b>to do` : '<b>🎉</b>all done'}</div></header>
+    <div class="k-list">
+      <div class="k-sec">📚 Homework</div>${hw.length ? rows(hw) : '<div class="k-none">No homework today</div>'}
+      <div class="k-sec">🧹 After school</div>${after.length ? rows(after) : '<div class="k-none">Nothing after school</div>'}
+      ${tom.length ? `<div class="k-sec">🌙 Due tomorrow</div>${tom.map(i => `<div class="k-tom">${subjEmoji(i.subject)} ${esc(i.title)}</div>`).join('')}` : ''}
+    </div></section>`;
+}
+function viewDisplay() {
+  const icon = { off: '', ok: '🔄', syncing: '🔄', signin: '🔑', error: '⚠️' }[S.syncState];
+  return `<div class="k-grid">
+    <header class="k-top">
+      <div class="k-weather" id="kWeather">${weatherHtml()}</div>
+      <div class="k-clock" id="kClock">${clockHtml()}</div>
+    </header>
+    <section class="k-week">${weekHtml()}</section>
+    ${kids().map(kidColumn).join('')}
+  </div>
+  <div class="k-corner">
+    ${S.syncState === 'signin' ? '<button class="k-reconnect" data-act="sync">🔑 Tap to reconnect Google</button>' : ''}
+    ${icon ? `<button class="icon-btn ${S.syncState === 'syncing' ? 'spin' : ''}" data-act="sync" aria-label="Sync"><span>${icon}</span></button>` : ''}
+    <button class="icon-btn" data-act="settings" aria-label="Settings">⚙️</button></div>`;
+}
+
+/* keep the wall display awake, current and signed in */
+let wakeLock = null, lastSilentAuth = 0, lastDay = todayStr();
+async function keepAwake() {
+  try { if (S.display && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { }
+}
+async function keepSignedIn() {
+  // Google sign-ins last about an hour. On the kiosk (Chromium started with --disable-popup-blocking)
+  // a new one is fetched quietly a few minutes before the old one runs out.
+  if (!S.display || !gcalReady() || !S.gcal.consented) return;
+  if (gToken && Date.now() < gTokenExp - 5 * 60000) return;
+  if (Date.now() - lastSilentAuth < 10 * 60000) return;
+  lastSilentAuth = Date.now();
+  gToken = null;
+  try { await getToken(true); sync(false); } catch (e) { setSync('signin'); render(); }
+}
+function displayBoot() {
+  keepAwake();
+  loadWeather();
+}
+setInterval(() => {
+  if (!S.display) return;
+  const c = $('#kClock'); if (c) c.innerHTML = clockHtml();
+  if (todayStr() !== lastDay) { lastDay = todayStr(); render(); }
+}, 15000);
+setInterval(() => { if (S.display) { render(); keepSignedIn(); } }, 60000);
+setInterval(() => { if (S.display) loadWeather(); }, 30 * 60000);
+document.addEventListener('visibilitychange', () => { if (S.display && document.visibilityState === 'visible') keepAwake(); });
+
+Object.assign(ACT, {
+  toggleDisplay: () => {
+    S.display = !S.display; save('display');
+    closeSheet();
+    if (S.display) { if (!person(S.me).kid) S.scope = 'all'; displayBoot(); toast('Kitchen display on: ⚙️ in the corner turns it off', 4000); }
+    render();
+  },
+  saveCity: async () => {
+    const name = ($('#w-city') || {}).value;
+    if (!name || !name.trim()) { S.weather = null; save('weather'); toast('Weather turned off'); render(); return; }
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name.trim())}&count=1&language=en`);
+      const g = (await r.json()).results;
+      if (!g || !g.length) { toast('Couldn’t find that city. Try another spelling.'); return; }
+      S.weather = { name: `${g[0].name}${g[0].admin1 ? ', ' + g[0].admin1 : ''}`, lat: g[0].latitude, lon: g[0].longitude };
+      save('weather'); toast(`🌤️ Weather set to ${esc(S.weather.name)}`); $('#w-city').value = S.weather.name;
+      await loadWeather(); render();
+    } catch (e) { toast('Couldn’t look up the city right now'); }
+  },
+});
+
 start();

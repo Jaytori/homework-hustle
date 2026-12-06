@@ -310,3 +310,99 @@ code{background:#f1ead9; border-radius:6px; padding:1px 5px; font-size:.85em; wo
 /* ---------- parent summary cards ---------- */
 button.fam{text-align:left; font:inherit; color:inherit; border:3px solid transparent; border-top:6px solid var(--pc); cursor:pointer}
 button.fam.on{border-color:var(--pc)}
+
+/* =========================================================
+   KITCHEN DISPLAY
+   ========================================================= */
+body.kiosk{padding:0; overflow:hidden; height:100vh; font-size:clamp(15px, 1.15vw, 22px);
+  background:linear-gradient(135deg,#fff8ea 0%,#f1f7ee 60%,#e7f3ea 100%)}
+body.kiosk .top, body.kiosk .tabs, body.kiosk .fab, body.kiosk #updateBar{display:none!important}
+body.kiosk main{max-width:none; padding:0; height:100vh}
+.k-grid{display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:1.2vw; height:100vh; padding:1.4vw; box-sizing:border-box}
+.k-side,.k-kid{min-height:0; display:flex; flex-direction:column}
+.k-clock{padding:.2em .2em .6em}
+.k-time{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:clamp(56px,6.5vw,150px); line-height:.9; color:var(--ink); letter-spacing:-.02em}
+.k-time span{font-size:.3em; margin-left:.15em; color:var(--ink-soft)}
+.k-date{font-family:'Baloo 2',sans-serif; font-size:1.6em; font-weight:700; color:var(--leaf-dark)}
+.k-weather{background:#fff; border-radius:24px; padding:.8em 1em; box-shadow:var(--shadow); margin-bottom:1em}
+.k-wx-now{display:flex; align-items:center; gap:.6em}
+.k-wx-ic{font-size:3em}
+.k-wx-temp{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:2.4em; line-height:1}
+.k-wx-txt{color:var(--ink-soft); font-weight:700}
+.k-wx-days{display:flex; justify-content:space-between; margin-top:.5em; border-top:2px dashed var(--line); padding-top:.5em}
+.k-wx-day{text-align:center; font-weight:800}
+.k-wx-day span{display:block; font-size:1.5em}
+.k-wx-day small{color:var(--ink-soft)}
+.k-wx-empty{color:var(--ink-soft); font-weight:700}
+.k-cal{flex:1; min-height:0; overflow:auto; background:#fff; border-radius:24px; padding:.8em 1em; box-shadow:var(--shadow)}
+.k-sec{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1.1em; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:.6em 0 .35em}
+.k-cal .k-sec{margin-top:0}
+.k-day{margin-bottom:.7em}
+.k-day-h{font-family:'Baloo 2',sans-serif; font-weight:800; font-size:1.2em; border-bottom:2px solid var(--line); padding-bottom:.1em; margin-bottom:.25em}
+.k-day-h small{font-family:'Nunito',sans-serif; font-weight:700; color:var(--ink-soft); font-size:.7em; margin-left:.4em}
+.k-day.today .k-day-h{color:var(--leaf-dark)}
+.k-ev{display:flex; gap:.7em; padding:.25em 0; font-weight:700}
+.k-ev-t{min-width:4.6em; color:var(--ink-soft)}
+.k-ev.past{opacity:.4}
+.k-ev.none{color:var(--ink-soft); font-weight:600}
+.k-kid{background:#fff; border-radius:26px; box-shadow:var(--shadow); overflow:hidden; border-top:10px solid var(--pc)}
+.k-kid-h{display:flex; align-items:center; gap:.7em; padding:.8em 1em; background:var(--ps)}
+.k-pet{font-size:3em; line-height:1}
+.k-kid-h h2{font-size:1.8em}
+.k-kid-h .xpbar{background:rgba(0,0,0,.08); margin:.3em 0; height:.6em}
+.k-kid-s{font-weight:800; font-size:.9em; color:var(--ink-soft)}
+.k-left{text-align:center; font-weight:800; color:var(--ink-soft); font-size:.85em}
+.k-left b{display:block; font-family:'Baloo 2',sans-serif; font-size:2.2em; line-height:1; color:var(--pc)}
+.k-list{flex:1; min-height:0; overflow:auto; padding:0 1em 1em}
+.k-task{display:flex; align-items:center; gap:.8em; width:100%; text-align:left; background:#fff; border:2px solid var(--line);
+  border-radius:18px; padding:.7em .8em; margin-bottom:.5em; font:inherit; color:inherit; cursor:pointer}
+.k-task:active{transform:scale(.98)}
+.k-check{flex:none; width:2.3em; height:2.3em; border-radius:50%; border:4px solid var(--pc); display:grid; place-items:center;
+  font-weight:800; font-size:1.1em; color:#fff}
+.k-task.done{background:#fafaf6}
+.k-task.done .k-check{background:var(--pc); animation:pop .35s}
+.k-task.done .k-tt{text-decoration:line-through; color:var(--ink-soft)}
+.k-task.late{border-color:#f5c2bc; background:#fff6f5}
+.k-tt{font-weight:800; font-size:1.15em; line-height:1.25}
+.k-tt small{display:block; font-weight:700; font-size:.75em; color:var(--ink-soft); margin-top:.15em}
+.k-tt .warn{color:#a12a1f}
+.k-none{color:var(--ink-soft); font-weight:700; padding:.2em 0 .4em}
+.k-tom{font-weight:700; color:var(--ink-soft); padding:.15em 0}
+.k-corner{position:fixed; right:1vw; bottom:1vw; display:flex; gap:.5em; align-items:center; opacity:.75; z-index:30}
+.k-reconnect{border:none; background:#3aa0e8; color:#fff; font-weight:800; border-radius:999px; padding:.6em 1em; font-size:1em}
+body.kiosk .sheet{font-size:17px}
+body.kiosk .toast{bottom:4vh}
+@media (orientation:portrait){
+  .k-grid{grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; overflow:auto}
+  .k-side{grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:1em}
+  .k-cal{grid-column:1 / -1; max-height:28vh}
+}
+
+/* ---------- kitchen display layout v2 (Dakboard-style) ---------- */
+.k-grid{grid-template-columns:2.1fr 1fr 1fr; grid-template-rows:auto 1fr}
+.k-top{grid-column:1 / -1; display:flex; gap:1.2vw; min-height:0}
+.k-top .k-weather{flex:1; margin:0; display:flex; align-items:center; gap:2em; padding:.6em 1.4em}
+.k-wx-now{flex:none}
+.k-wx-temp{font-size:4.2em}
+.k-wx-ic{font-size:2.4em; line-height:1}
+.k-wx-days{flex:1; margin:0; border:none; padding:0; justify-content:space-around}
+.k-wx-day{font-size:1.05em}
+.k-wx-dic{font-size:1.8em; display:block}
+.k-wx-day small{display:block; font-weight:700}
+.k-top .k-clock{flex:none; min-width:26%; background:#fff; border-radius:24px; box-shadow:var(--shadow); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; padding:.4em 1em}
+.k-week{display:grid; grid-template-columns:repeat(7,1fr); gap:.35vw; min-height:0; background:#fff; border-radius:24px; box-shadow:var(--shadow); padding:.6em; overflow:hidden}
+.k-wd{min-width:0; overflow:hidden; display:flex; flex-direction:column; gap:.25em; padding:0 .15em}
+.k-wd-h{display:flex; flex-direction:column; align-items:center; border-bottom:2px solid var(--line); padding-bottom:.2em; margin-bottom:.15em}
+.k-wd-h span{font-weight:800; color:var(--ink-soft); font-size:.85em}
+.k-wd-h b{font-family:'Baloo 2',sans-serif; font-size:1.5em; line-height:1.1}
+.k-wd.today .k-wd-h b{background:var(--leaf); color:#fff; border-radius:999px; min-width:1.7em; text-align:center}
+.k-wd.today{background:#f3faf4; border-radius:14px}
+.k-bar{color:#fff; font-weight:800; font-size:.72em; border-radius:6px; padding:.15em .35em; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.k-wev{font-size:.74em; font-weight:700; line-height:1.2; border-left:4px solid var(--ec); padding-left:.35em}
+.k-wev b{color:var(--ec); filter:brightness(.8)}
+.k-wev.past{opacity:.4}
+@media (orientation:portrait){
+  .k-grid{grid-template-columns:1fr 1fr; grid-template-rows:auto auto 1fr; overflow:auto}
+  .k-week{grid-column:1 / -1; max-height:40vh}
+}
