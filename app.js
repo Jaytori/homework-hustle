@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-5'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-6'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -893,6 +893,8 @@ function openSettings() {
 
   <div class="set-sec"><h3>📅 Google Calendar sync</h3>
     <p class="help">Tasks show up on your shared Google Calendar, and family events and tagged Google Tasks show up here.</p>
+    <button class="btn sun big" style="margin:6px 0 4px" data-act="pasteSetup">📋 Paste setup link</button>
+    <p class="help" style="margin-top:0">Copy the setup link (from a text, email or this chat), then tap the button above.</p>
     <label class="l" for="g-proxy">✨ Automatic sync link <small>(from your Apps Script: no sign-in ever)</small></label>
     <input type="text" id="g-proxy" value="${esc(g.proxy || '')}" placeholder="https://script.google.com/macros/s/…/exec  (or paste a setup link)" autocomplete="off">
     <label class="l" for="g-key">Sync key</label>
@@ -1564,6 +1566,18 @@ const ACT = {
       if (s) { p.subjects = s.value.split(',').map(x => x.trim()).filter(Boolean); p.focus = p.focus.filter(f => p.subjects.includes(f)); }
     }
     S.peopleUpdated = Date.now(); save('people', 'peopleUpdated'); render(); scheduleSync(); toast('Family saved ✅');
+  },
+  pasteSetup: async () => {
+    let txt = '';
+    try { txt = await navigator.clipboard.readText(); } catch (e) { }
+    const m = (txt || '').match(/#setup=([A-Za-z0-9+/]+)/);
+    if (!m) { toast('No setup link copied yet. Copy the whole link first, then tap Paste again', 5000); return; }
+    try {
+      const d = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+      if (!d.p || !d.k || !d.c) throw new Error('incomplete');
+      Object.assign(S.gcal, { proxy: d.p, proxyKey: d.k, calendarId: d.c, consented: true }); save('gcal');
+      closeSheet(); toast('✨ Set up! Syncing…', 3000); sync(true);
+    } catch (e) { toast('That link looks incomplete. Copy the whole setup link and try again', 5000); }
   },
   copySetup: () => {
     const link = setupLink();
