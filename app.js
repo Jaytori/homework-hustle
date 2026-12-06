@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-1'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.06-2'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1716,9 +1716,9 @@ function weekHtml() {
       ...live().filter(i => kids().some(k => k.id === i.who) && i.time && occursOn(i, d))
         .map(i => ({ time: i.time, end: toMins(i.time) + (+i.duration || 30), title: `${person(i.who).emoji} ${label(i)}`, color: person(i.who).color, done: isDone(i, d) }))]
       .sort((a, b) => a.time < b.time ? -1 : 1);
-    h += `<div class="k-wd ${n === 0 ? 'today' : ''}">
+    h += `<div class="k-wd ${n === 0 ? 'today' : ''}" style="--dc:${['#c9b8ff', '#a8e6cf', '#ffd3b6', '#fff1a8', '#b5dcff', '#ffc4dd', '#d4c1f5'][pd.getDay()]}">
       <div class="k-wd-h"><span>${DAY_SHORT[pd.getDay()]}</span><b>${pd.getDate()}</b></div>
-      ${allDay.map(e => `<div class="k-bar" style="background:${evColor(e)}">${esc(e.title)}</div>`).join('')}
+      ${allDay.map(e => `<div class="k-bar" style="--ec:${evColor(e)}">${esc(e.title)}</div>`).join('')}
       ${timed.map(e => `<div class="k-wev ${(n === 0 && e.end < nowM) || e.done ? 'past' : ''}" style="--ec:${e.color}"><b>${fmtTime(e.time)}</b> ${esc(e.title)}</div>`).join('')}
     </div>`;
   }
@@ -1760,6 +1760,7 @@ function viewDisplay() {
   const icon = { off: '', ok: '🔄', syncing: '🔄', signin: '🔑', error: '⚠️' }[S.syncState];
   return `<div class="k-grid">
     <header class="k-top">
+      <div class="k-brand">📚<b>Homework<br>Hustle</b></div>
       <div class="k-weather" id="kWeather">${weatherHtml()}</div>
       <div class="k-clock" id="kClock">${clockHtml()}</div>
     </header>

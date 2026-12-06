@@ -406,3 +406,72 @@ body.kiosk .toast{bottom:4vh}
   .k-grid{grid-template-columns:1fr 1fr; grid-template-rows:auto auto 1fr; overflow:auto}
   .k-week{grid-column:1 / -1; max-height:40vh}
 }
+
+/* =========================================================
+   KITCHEN DISPLAY — pastel theme
+   ========================================================= */
+body.kiosk{
+  background:
+    radial-gradient(40vw 40vw at 8% 12%, #e9e2ff 0%, transparent 60%),
+    radial-gradient(45vw 45vw at 92% 8%, #ffe3ef 0%, transparent 60%),
+    radial-gradient(50vw 50vw at 85% 95%, #dff7ec 0%, transparent 60%),
+    radial-gradient(45vw 45vw at 10% 95%, #fff2cf 0%, transparent 60%),
+    #fdfaf6;
+  color:#3a3450;
+}
+body.kiosk .k-grid{gap:1.1vw; padding:1.2vw}
+.k-top{align-items:stretch}
+.k-brand{flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1em;
+  background:linear-gradient(160deg,#fff1a8,#ffd3b6); border-radius:28px; padding:.4em 1em; box-shadow:0 6px 0 rgba(0,0,0,.04), 0 10px 30px rgba(120,90,160,.12);
+  font-size:2.2em; transform:rotate(-2deg)}
+.k-brand b{font-family:'Baloo 2',sans-serif; font-size:.42em; line-height:1; text-align:center; color:#7a4b2a}
+body.kiosk .k-weather{background:linear-gradient(135deg,#dff1ff 0%,#eef7ff 55%,#f2ecff 100%); border-radius:28px;
+  box-shadow:0 6px 0 rgba(0,0,0,.03), 0 10px 30px rgba(90,120,170,.12)}
+body.kiosk .k-wx-temp{color:#3b5b8c}
+body.kiosk .k-wx-txt{color:#6a7fa3}
+.k-wx-day{background:rgba(255,255,255,.65); border-radius:18px; padding:.35em .9em; min-width:5.2em}
+.k-wx-day b{color:#5a5480}
+.k-wx-day small{color:#7a87a8}
+body.kiosk .k-top .k-clock{background:linear-gradient(150deg,#efe7ff 0%,#fde8f3 100%); border-radius:28px;
+  box-shadow:0 6px 0 rgba(0,0,0,.03), 0 10px 30px rgba(150,110,190,.15)}
+body.kiosk .k-time{color:#4b3d7a}
+body.kiosk .k-date{color:#b05e93}
+/* week */
+body.kiosk .k-week{background:rgba(255,255,255,.78); backdrop-filter:blur(6px); border-radius:28px; padding:.7em .5em;
+  box-shadow:0 6px 0 rgba(0,0,0,.03), 0 10px 30px rgba(120,90,160,.10)}
+.k-wd{border-radius:18px; padding:.2em .2em .4em}
+.k-wd-h{border:none; margin-bottom:.2em}
+.k-wd-h span{color:#7b7396; text-transform:uppercase; letter-spacing:.06em; font-size:.75em}
+.k-wd-h b{background:var(--dc); color:#3a3450; border-radius:14px; min-width:1.9em; text-align:center; padding:0 .25em}
+body.kiosk .k-wd.today{background:linear-gradient(180deg, color-mix(in srgb, var(--dc) 35%, white), rgba(255,255,255,0) 70%)}
+body.kiosk .k-wd.today .k-wd-h b{background:#4b3d7a; color:#fff; box-shadow:0 3px 0 rgba(0,0,0,.12)}
+body.kiosk .k-bar{background:color-mix(in srgb, var(--ec) 30%, white); color:color-mix(in srgb, var(--ec) 70%, #2b2340);
+  border-left:4px solid var(--ec); border-radius:8px}
+body.kiosk .k-wev{background:color-mix(in srgb, var(--ec) 13%, white); border-left:4px solid color-mix(in srgb, var(--ec) 70%, white);
+  border-radius:8px; padding:.25em .35em; color:#3a3450}
+body.kiosk .k-wev b{color:color-mix(in srgb, var(--ec) 75%, #2b2340); filter:none}
+/* kid columns */
+body.kiosk .k-kid{border:none; border-radius:28px; background:color-mix(in srgb, var(--pc) 9%, white);
+  box-shadow:0 6px 0 rgba(0,0,0,.03), 0 10px 30px color-mix(in srgb, var(--pc) 25%, transparent)}
+body.kiosk .k-kid-h{background:linear-gradient(135deg, color-mix(in srgb, var(--pc) 32%, white), color-mix(in srgb, var(--pc) 14%, white));
+  border-radius:28px 28px 0 0}
+.k-pet{background:#fff; border-radius:22px; width:1.5em; height:1.5em; display:grid; place-items:center; box-shadow:0 4px 0 rgba(0,0,0,.05);
+  animation:bob 3s ease-in-out infinite}
+body.kiosk .k-kid-h h2{color:color-mix(in srgb, var(--pc) 65%, #2b2340)}
+body.kiosk .k-kid-h .xpbar{background:rgba(255,255,255,.8)}
+body.kiosk .k-kid-h .xpbar i{background:linear-gradient(90deg,#ffd36e,#ff9bc4)}
+body.kiosk .k-left{background:#fff; border-radius:18px; padding:.3em .6em; box-shadow:0 3px 0 rgba(0,0,0,.05)}
+body.kiosk .k-sec{color:color-mix(in srgb, var(--pc) 55%, #6b6585)}
+body.kiosk .k-task{background:#fff; border:none; border-radius:20px; box-shadow:0 3px 0 color-mix(in srgb, var(--pc) 18%, transparent), 0 4px 14px rgba(0,0,0,.04)}
+body.kiosk .k-check{border-color:color-mix(in srgb, var(--pc) 70%, white); background:color-mix(in srgb, var(--pc) 8%, white)}
+body.kiosk .k-task.done{background:rgba(255,255,255,.55); box-shadow:none}
+body.kiosk .k-task.done .k-check{background:color-mix(in srgb, var(--pc) 75%, white); border-color:transparent}
+body.kiosk .k-task.late{background:#fff0f3}
+body.kiosk .k-none{background:rgba(255,255,255,.6); border-radius:16px; padding:.5em .8em}
+body.kiosk .k-tom{background:rgba(255,255,255,.6); border-radius:12px; padding:.3em .6em; margin-bottom:.3em}
+/* kitchen display: centred pastel pop-ups */
+body.kiosk .sheet{top:50%; bottom:auto; left:50%; right:auto; transform:translate(-50%,-50%); width:min(560px,90vw); max-height:85vh;
+  border-radius:32px; background:linear-gradient(160deg,#fffaf0,#f6efff); animation:fade .25s}
+body.kiosk .sheet:before{display:none}
+body.kiosk .sheet .btn.primary{background:linear-gradient(90deg,#b79cff,#ff9bc4); box-shadow:0 4px 0 #9a7fe0; color:#fff}
+body.kiosk .celebrate h2{color:#4b3d7a}
