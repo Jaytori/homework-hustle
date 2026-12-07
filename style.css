@@ -482,3 +482,6 @@ button, .task-body, .k-task, .day, .slot, .blk{touch-action:manipulation; -webki
 body.kiosk .k-task{min-height:3.4em}
 body.kiosk .k-check{width:2.6em; height:2.6em}
 body.kiosk .icon-btn{width:52px; height:52px; font-size:1.4rem}
+
+.k-donebtn{display:block; width:100%; margin-top:.8em; border:none; border-radius:16px; padding:.6em; font:inherit; font-weight:800;
+  background:rgba(255,255,255,.7); color:color-mix(in srgb, var(--pc) 55%, #6b6585); touch-action:manipulation}

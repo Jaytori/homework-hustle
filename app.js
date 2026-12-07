@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.06-8'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.07-1'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1506,7 +1506,8 @@ const ACT = {
   },
   samples: () => { addSamples(); closeSheet(); S.people.forEach(p => checkRewards(p.id, true)); render(); toast('Sample tasks added! Try checking one off ✅'); },
   clearSamples: () => { S.items = S.items.filter(i => !i.sample); S.tips = S.tips.filter(t => !t.sample); save('items', 'tips'); closeSheet(); render(); toast('Samples removed 🧽'); },
-  toggle: el => { const keep = el.dataset.keep, close = el.dataset.close; toggleDone(el.dataset.id, el.dataset.d);
+  toggle: el => {
+    if (S.display) { kJustDone[el.dataset.id] = Date.now(); setTimeout(() => { if (S.display) render(); }, 2600); } const keep = el.dataset.keep, close = el.dataset.close; toggleDone(el.dataset.id, el.dataset.d);
     if (close) closeSheet(); else if (keep && F === null && P === null) { const s = S.items.find(i => i.id === el.dataset.id); if (s && s.parentId) openItem(s.parentId); } },
   open: el => openItem(el.dataset.id, el.dataset.d),
   openEvent: el => { const e = S.events.find(x => x.id === el.dataset.id); if (e && e.link) window.open(e.link, '_blank', 'noopener'); },
@@ -1831,18 +1832,26 @@ function kidColumn(k) {
   const after = [...late.filter(i => !isHw(i)), ...today.filter(i => !isHw(i)).sort(order)];
   const tom = mine.filter(i => i.type === 'homework' && !i.done && i.date === addDays(t, 1));
   const left = [...hw, ...after].filter(i => !isDone(i, isRepeat(i) ? t : i.date)).length;
-  const rows = list => list.map(i => kRow(i, isRepeat(i) ? t : i.date)).join('');
+  const dOf = i => isRepeat(i) ? t : i.date;
+  // finished items leave the screen (after a short moment to enjoy the tick); a "done" line lets you bring them back to undo
+  const showDone = (S.kShowDone || {})[k.id];
+  const visible = i => !isDone(i, dOf(i)) || showDone || (kJustDone[i.id] && Date.now() - kJustDone[i.id] < 2500);
+  const doneN = [...hw, ...after].filter(i => isDone(i, dOf(i))).length;
+  const rows = list => list.filter(visible).map(i => kRow(i, dOf(i))).join('');
+  const hwOpen = hw.filter(visible), afterOpen = after.filter(visible);
   return `<section class="k-kid" style="${pStyle(k)}">
     <header class="k-kid-h"><span class="k-pet">${k.emoji}</span><div style="flex:1"><h2>${esc(k.name)}</h2>
       <div class="xpbar"><i style="width:${s.into}%"></i></div>
       <div class="k-kid-s">Lvl ${s.level} · ⭐ ${s.xp} XP · 🔥 ${s.streak}</div></div>
       <div class="k-left">${left ? `<b>${left}</b>to do` : '<b>🎉</b>all done'}</div></header>
     <div class="k-list">
-      <div class="k-sec">📚 Homework</div>${hw.length ? rows(hw) : '<div class="k-none">No homework today</div>'}
-      <div class="k-sec">🧹 After school</div>${after.length ? rows(after) : '<div class="k-none">Nothing after school</div>'}
+      <div class="k-sec">📚 Homework</div>${hwOpen.length ? rows(hw) : `<div class="k-none">${hw.length ? '🎉 Homework all done!' : 'No homework today'}</div>`}
+      <div class="k-sec">🧹 After school</div>${afterOpen.length ? rows(after) : `<div class="k-none">${after.length ? '🎉 All done!' : 'Nothing after school'}</div>`}
+      ${doneN ? `<button class="k-donebtn" data-act="kShowDone" data-v="${k.id}">✅ ${doneN} done today · ${showDone ? 'hide' : 'show'}</button>` : ''}
       ${tom.length ? `<div class="k-sec">🌙 Due tomorrow</div>${tom.map(i => `<div class="k-tom">${subjEmoji(i.subject)} ${esc(i.title)}</div>`).join('')}` : ''}
     </div></section>`;
 }
+const kJustDone = {};
 function viewDisplay() {
   const icon = { off: '', ok: '🔄', syncing: '🔄', signin: '🔑', error: '⚠️' }[S.syncState];
   return `<div class="k-grid">
@@ -1890,6 +1899,7 @@ document.addEventListener('visibilitychange', () => { if (S.display && document.
 window.addEventListener('online', () => { if (hasAuth() && gcalReady()) sync(false); });
 
 Object.assign(ACT, {
+  kShowDone: el => { S.kShowDone = S.kShowDone || {}; S.kShowDone[el.dataset.v] = !S.kShowDone[el.dataset.v]; render(); },
   toggleDisplay: () => {
     S.display = !S.display; save('display');
     closeSheet();
