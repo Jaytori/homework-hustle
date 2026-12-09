@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.07-1'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.09-1'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -86,6 +86,7 @@ const S = {
   scope: store.get('scope', 'me'),
   seenBadges: store.get('seenBadges', {}),
   seenLevel: store.get('seenLevel', {}),
+  bank: store.get('bank', {}),             // XP bank: finished tasks kept after they leave the app
   gcal: store.get('gcal', { clientId: '', calendarId: '', lastSync: null, consented: false }),
   view: 'home',
   calMonth: null,
@@ -100,7 +101,7 @@ const S = {
   display: store.get('display', false),
   weather: store.get('weather', null),
 };
-function save(...keys) { keys.forEach(k => store.set(k, S[k])); }
+function save(...keys) { if (keys.includes('items')) bankXP(); keys.forEach(k => store.set(k, S[k])); }
 
 const person = id => S.people.find(p => p.id === id) || S.people[0];
 const kids = () => S.people.filter(p => p.kid);
@@ -142,8 +143,40 @@ const goalFor = (who, subject) => S.tips.find(t => !t.deleted && t.who === who &
 /* =========================================================
    STATS, XP & BADGES
    ========================================================= */
+/* XP bank: every finished task is copied into S.bank (shared through the hidden app-data event),
+   so XP and levels stay put when old tasks are tidied away or deleted. Levels only go up.
+   Entry: key -> [itemId, who, type, day, subject, early] (key is the item id, or id@day for repeats). */
+function bankXP() {
+  const b = S.bank, liveIds = new Set();
+  let changed = false;
+  for (const it of S.items) {
+    if (it.deleted || it.sample || !it.who || !TYPES[it.type]) continue;
+    liveIds.add(it.id);
+    const want = new Map();
+    if (isRepeat(it)) (it.doneDates || []).forEach(d => want.set(it.id + '@' + d, [it.id, it.who, it.type, d, it.subject || '', 0]));
+    else if (it.done) {
+      const day = it.doneAt ? zds(new Date(it.doneAt)) : it.date;
+      want.set(it.id, [it.id, it.who, it.type, day, it.subject || '', it.type === 'homework' && day < it.date ? 1 : 0]);
+    }
+    want.forEach((v, k) => { if (JSON.stringify(b[k]) !== JSON.stringify(v)) { b[k] = v; changed = true; } });
+  }
+  // an un-ticked task gives its XP back
+  for (const k in b) if (liveIds.has(b[k][0]) && !bankStillDone(k, b[k])) { delete b[k]; changed = true; }
+  if (changed) store.set('bank', b);
+}
+function bankStillDone(k, e) {
+  const it = S.items.find(i => i.id === e[0] && !i.deleted);
+  if (!it) return true;
+  return isRepeat(it) ? k.includes('@') && (it.doneDates || []).includes(e[3]) : !k.includes('@') && !!it.done;
+}
 function completions(who) {
   const out = [];
+  const liveIds = new Set(live().map(i => i.id));
+  for (const k in S.bank) {
+    const [id, w, type, day, subject, early] = S.bank[k];
+    if (w !== who || liveIds.has(id) || !TYPES[type]) continue;
+    out.push({ day, type, subject, early: !!early });
+  }
   for (const it of live()) {
     if (it.who !== who) continue;
     if (isRepeat(it)) (it.doneDates || []).forEach(d => out.push({ day: d, type: it.type, subject: it.subject }));
@@ -1242,7 +1275,8 @@ async function syncTasksMirror() {
     if (idx < 0) S.items.push(r);
     else if ((r.updatedAt || '') > (S.items[idx].updatedAt || '')) S.items[idx] = r;
   }
-  // tidy: forget tombstones after 30 days and finished tasks after 21 days
+  bankXP();
+  // tidy: forget tombstones after 30 days and finished tasks after 21 days (their XP stays in the bank)
   const cut30 = new Date(Date.now() - 30 * 864e5).toISOString(), cut21 = new Date(Date.now() - 21 * 864e5).toISOString();
   S.items = S.items.filter(i => !i.gtask || !(i.deleted ? (i.updatedAt || '') < cut30 : (i.done && (i.doneAt || i.updatedAt || '') < cut21)));
   save('items');
@@ -1316,6 +1350,7 @@ async function syncGoogleTasks() {
       tp = r.nextPageToken;
     } while (tp);
   }
+  bankXP();
   // tasks deleted (or long finished) in this Google account: leave a tombstone so other phones drop them too
   S.items = S.items.map(i => (i.gtask && !i.deleted && listIds.has(i.gtask.list) && !seen.has(i.id))
     ? { id: i.id, deleted: true, updatedAt: nowISO(), gtask: { list: '', id: '' } } : i);
@@ -1337,6 +1372,7 @@ async function pullItems() {
     if (!local) S.items.push(remote);
     else if (!local.dirty || ev.updated > local.updatedAt) S.items[idx] = remote;
   }
+  bankXP();
   // anything that was on the calendar before but got deleted there
   S.items = S.items.filter(i => !(i.gcalId && !i.dirty && !seen.has(i.id)));
   save('items');
@@ -1402,8 +1438,11 @@ async function syncMeta() {
   }
   S.tips = [...S.tips.filter(t => t.sample), ...map.values()];
   if (remote.people && (remote.peopleUpdated || 0) > (S.peopleUpdated || 0)) { S.people = remote.people; S.peopleUpdated = remote.peopleUpdated; }
-  save('tips', 'people', 'peopleUpdated');
-  const payload = JSON.stringify({ v: 1, tips: S.tips.filter(t => !t.sample), people: S.people, peopleUpdated: S.peopleUpdated });
+  // XP bank: keep every phone's banked tasks (except ones un-ticked on a task this phone still has)
+  bankXP();
+  for (const [k, e] of Object.entries(remote.bank || {})) if (!S.bank[k] && Array.isArray(e) && bankStillDone(k, e)) S.bank[k] = e;
+  save('tips', 'people', 'peopleUpdated', 'bank');
+  const payload = JSON.stringify({ v: 1, tips: S.tips.filter(t => !t.sample), people: S.people, peopleUpdated: S.peopleUpdated, bank: S.bank });
   if (ev && ev.description === payload && ev.summary === META_TITLE) return;
   const body = JSON.stringify({
     summary: META_TITLE, description: payload,
@@ -1920,4 +1959,5 @@ Object.assign(ACT, {
   },
 });
 
+bankXP(); // bank XP for finished tasks already on this device
 start();
