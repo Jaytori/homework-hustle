@@ -3,7 +3,7 @@
    Everything lives in this one file. No build step needed.
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026.12.09-1'; // bump together with version.json and index.html on every release
+const APP_VERSION = '2026.12.09-2'; // bump together with version.json and index.html on every release
 
 /* ---------- tiny helpers ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -174,7 +174,7 @@ function completions(who) {
   const liveIds = new Set(live().map(i => i.id));
   for (const k in S.bank) {
     const [id, w, type, day, subject, early] = S.bank[k];
-    if (w !== who || liveIds.has(id) || !TYPES[type]) continue;
+    if (w !== who || liveIds.has(id) || !TYPES[type]) continue; // (bonus XP entries are added in stats)
     out.push({ day, type, subject, early: !!early });
   }
   for (const it of live()) {
@@ -193,7 +193,8 @@ function completions(who) {
 }
 function stats(who) {
   const c = completions(who);
-  const xp = c.reduce((s, x) => s + (x.type === 'tip' ? TIP_XP : TYPES[x.type].xp) + (x.early ? EARLY_BONUS : 0), 0);
+  const bonus = Object.values(S.bank).reduce((s, e) => s + (e[1] === who && e[2] === 'bonus' ? (+e[6] || 0) : 0), 0);
+  const xp = bonus + c.reduce((s, x) => s + (x.type === 'tip' ? TIP_XP : TYPES[x.type].xp) + (x.early ? EARLY_BONUS : 0), 0);
   const days = new Set(c.map(x => x.day));
   let streak = 0, d = todayStr();
   if (!days.has(d)) d = addDays(d, -1);
@@ -1441,6 +1442,14 @@ async function syncMeta() {
   // XP bank: keep every phone's banked tasks (except ones un-ticked on a task this phone still has)
   bankXP();
   for (const [k, e] of Object.entries(remote.bank || {})) if (!S.bank[k] && Array.isArray(e) && bankStillDone(k, e)) S.bank[k] = e;
+  // one-time gift (Dec 2026): XP lost before the bank existed — top each kid back up to level 4.
+  // Worked out once by the first synced device and shared, so every screen shows the same level.
+  if (S.gcal.lastSync) for (const k of kids()) {
+    const key = 'bonus-lvl4-' + k.id;
+    if (S.bank[key]) continue;
+    const need = Math.max(0, 3 * XP_PER_LEVEL - stats(k.id).xp);
+    S.bank[key] = ['bonus', k.id, 'bonus', todayStr(), '', 0, need];
+  }
   save('tips', 'people', 'peopleUpdated', 'bank');
   const payload = JSON.stringify({ v: 1, tips: S.tips.filter(t => !t.sample), people: S.people, peopleUpdated: S.peopleUpdated, bank: S.bank });
   if (ev && ev.description === payload && ev.summary === META_TITLE) return;
